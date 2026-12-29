@@ -47,8 +47,8 @@ Changing a `.txt` file of `src/thinking/` makes the model read it again at the n
 
 ```sh
 hsy test                 # the tests of the code
-tests/page.sh valgrind   # a session in the page, mistakes included, without any leak; needs python3
-tests/page.sh asan       # the same session with AddressSanitizer and UBSan
+tests/page.sh asan       # a session in the page, mistakes included, refusing any leak; needs python3, about 2 minutes
+tests/page.sh valgrind   # the same session under valgrind; more than 10 minutes, not run to its end yet
 ```
 
 These sessions use a tiny model made by `tests/tiny_model.py`, which writes nonsense, now and then in the right form: only the path matters.
