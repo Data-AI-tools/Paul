@@ -17,6 +17,8 @@ git clone https://github.com/Data-AI-tools/Paul.git && cd Paul && hsy run
 ```
 
 The page opens at http://127.0.0.1:4646/. Next time, `hsy run` in this folder is enough; `git pull` first gets the latest Paul. He stops by himself a few seconds after you close his last tab.
+To run Paul in containers, with his model and everything he needs, use [Cephas](https://github.com/Data-AI-tools/Cephas).
+
 
 ## Give him a model
 
