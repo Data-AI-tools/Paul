@@ -1,0 +1,3 @@
+# What went wrong, told to the person using Paul.
+manual struct Problem:
+    message: str

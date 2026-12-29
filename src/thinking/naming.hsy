@@ -1,0 +1,44 @@
+from dividing.concept import Principle
+from dividing.places import words_of
+from dividing.tree import all_places, principle_at
+
+# The longest name a concept can have, in characters.
+comptime LONGEST: size = 80
+# The ways people start before they name what they want to take apart, the longest first.
+comptime STARTS: str = "i would like to understand|i'd like to understand|i want to understand|help me understand|i would like to take apart|i want to take apart|i want to divide|let's take apart|can you take apart|can you divide|break down|take apart|let's divide|divide|split|the concept of|the idea of|the principle of|what is|what are|what's|new concept:|new concept|concept:|let's talk about|let's do|let's try|what about|how about|please"
+comptime ENDS: str = " into principles| into its principles| into first principles| down to first principles| apart| please"
+
+# Gets a message such as “Divide justice into principles”, gives the name of the concept, “Justice”.
+# Needed because people say what they want in a sentence; a question stays a question.
+manual fn concept_name(text: &str) -> str:
+    mut name: str = " ".join(&text.replace("’", "'").split())
+    mut question: bool = name.ends_with("?")
+    mut going: bool = True
+    while going:
+        going = False
+        for start in STARTS.split("|"):
+            if name.lower().starts_with(&(start + " ")) and byte_len(name.lower()) == byte_len(name):
+                name = name.byte_slice(byte_len(start), byte_len(name)).strip()
+                going = True
+                question = False
+    while name.ends_with(".") or name.ends_with(",") or (name.ends_with("?") and not question):
+        name = name.byte_slice(0, byte_len(name) - 1).strip()
+    for end in ENDS.split("|"):
+        if name.lower().ends_with(&end) and byte_len(name.lower()) == byte_len(name):
+            name = name.byte_slice(0, byte_len(name) - byte_len(end)).strip()
+    name = name[:LONGEST].strip() if len(name) > LONGEST else name
+    return name[:1].upper() + name[1:]
+
+# Gets principles and a message, gives the place of the one with the longest name in it.
+# Needed because people also point with words; the model never finds the names.
+manual fn place_named(principles: &vector[Principle], text: &str) -> Optional[vector[size]]:
+    const said: str = f" {" ".join(&words_of(text))} "
+    mut best: Optional[vector[size]] = None
+    mut most: size = 0
+    for place in all_places(principles, &[]):
+        const one: Optional[Principle] = principle_at(principles, &place)
+        const name: str = " ".join(&words_of(&one.name)) if one is not None else ""
+        if len(name) > most and f" {name} " in said:
+            most = len(name)
+            best = place.copy()
+    return best

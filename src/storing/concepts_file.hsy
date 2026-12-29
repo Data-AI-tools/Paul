@@ -1,0 +1,50 @@
+import fs
+from common.files import load, save
+from common.problem import Problem
+from dividing.concept import Concept
+from storing.places import home_file
+
+# Gives the concepts saved so far.
+# Needed because a division goes on another day.
+manual fn load_concepts() -> vector[Concept] raises Problem:
+    const path: str = check home_file("concepts.json")
+    if not fs.exists(&path):
+        return []
+    return check load[vector[Concept]](&path)
+
+# Gets the concepts and a name, gives where the concept with this name is, however it is typed.
+# Needed because capitals do not make another concept.
+manual fn concept_position(concepts: &vector[Concept], name: &str) -> Optional[size]:
+    for i in range(len(concepts)):
+        if concepts[i].concept.lower() == name.lower():
+            return i
+    return None
+
+# Gets a name, gives the concept saved under it.
+# Needed at the start of every request about a concept.
+manual fn open_concept(name: &str) -> Concept raises Problem:
+    const concepts: vector[Concept] = check load_concepts()
+    const at: Optional[size] = concept_position(&concepts, name)
+    if at is None:
+        raise Problem(message=f"I have no concept called “{name}”.")
+    return concepts[at].copy()
+
+# Gets a concept, saves it in place of the one with the same name, or after the others.
+# Needed after each division.
+manual fn put_concept(concept: &Concept) raises Problem:
+    mut concepts: vector[Concept] = check load_concepts()
+    const at: Optional[size] = concept_position(&concepts, &concept.concept)
+    if at is not None:
+        concepts[at] = concept.copy()
+    else:
+        concepts.push(concept.copy())
+    check save(&check home_file("concepts.json"), &concepts)
+
+# Gets a name, removes the concept saved under it.
+# Needed so that a badly named concept does not stay forever.
+manual fn drop_concept(name: &str) raises Problem:
+    mut concepts: vector[Concept] = check load_concepts()
+    const at: Optional[size] = concept_position(&concepts, name)
+    if at is not None:
+        concepts.remove(at)
+        check save(&check home_file("concepts.json"), &concepts)

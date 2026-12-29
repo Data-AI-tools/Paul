@@ -1,0 +1,10 @@
+from testing import expect
+from serving.tabs import check_tabs, is_over, no_tabs
+
+# Checks that Paul waits for a first tab; tests/page.sh opens and closes real ones.
+# Needed because closing too early would lose a conversation.
+@test
+managed fn tabs():
+    open = no_tabs()
+    check_tabs(open, False)
+    expect(not is_over(open) and open.empty_since is None)

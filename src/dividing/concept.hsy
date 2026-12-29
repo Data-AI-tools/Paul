@@ -1,0 +1,12 @@
+# Something that must be true for what is above it to hold, and what it rests on in turn.
+# A first principle rests on nothing simpler.
+manual struct Principle:
+    name: str
+    statement: str = ""
+    first_principle: bool = False
+    sub_principles: vector[Principle] = []
+
+# A concept and the principles it rests on; it is saved and exported as it is.
+manual struct Concept:
+    concept: str
+    principles: vector[Principle] = []

@@ -1,0 +1,8 @@
+# What a message asks for, in the order of the words of `request_prompt`.
+managed enum Aim:
+    Concept
+    Divide
+    Again
+    Question
+    Help
+    Other

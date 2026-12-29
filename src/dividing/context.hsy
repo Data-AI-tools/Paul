@@ -1,0 +1,29 @@
+from dividing.concept import Concept, Principle
+from dividing.tree import principle_at, under
+
+# The most names the model is told not to repeat; more would take long to read.
+comptime MOST: size = 20
+
+# Gets a concept and a place, gives the name of what is there.
+# Needed to talk about it; an empty place is the concept itself.
+manual fn name_at(concept: &Concept, place: &vector[size]) -> str:
+    const here: Optional[Principle] = principle_at(&concept.principles, place)
+    return here.name.copy() if here is not None else concept.concept.copy()
+
+# Gets a concept and a place, gives the names from the concept to there, such as “Bread > Trapped gas”.
+# Needed because a word like “trust” means something else in each concept.
+manual fn way_to(concept: &Concept, place: &vector[size]) -> str:
+    mut way: str = concept.concept.copy()
+    for depth in range(len(place)):
+        way += " > " + name_at(concept, &place[:depth + 1])
+    return way
+
+# Gets a concept and a place, gives the names already found on the way there.
+# Needed so that a division never goes in circles.
+manual fn said_before(concept: &Concept, place: &vector[size]) -> vector[str]:
+    mut names: vector[str] = []
+    for depth in range(len(place)):
+        for one in under(concept, &place[:depth]):
+            if len(names) < MOST and one.name not in names:
+                names.push(one.name.copy())
+    return names

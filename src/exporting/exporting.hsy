@@ -1,0 +1,46 @@
+import json
+from json import JsonError
+from common.problem import Problem
+from dividing.concept import Concept, Principle
+from exporting.handed_file import HandedFile
+
+# The deepest a concept can go; more is a mistake in a file.
+comptime DEEPEST: size = 12
+
+# Gets a concept, gives the JSON file that describes it.
+# Needed to show the principles and what they rest on in any other tool.
+manual fn json_file(concept: &Concept) -> HandedFile:
+    return HandedFile(name=f"{file_name(&concept.concept)}.json", text=json.to_text(concept, indent=2) + "\n")
+
+# Gets the text of a file, gives the concept it describes.
+# Needed to go on with a division somebody shared.
+manual fn concept_in(text: &str) -> Concept raises Problem:
+    mut concept: Concept = Concept(concept="")
+    try:
+        concept = check json.parse[Concept](text)
+    except JsonError as e:
+        raise Problem(message=f"This file doesn't describe a concept: {e.reason}.")
+    concept.concept = " ".join(&concept.concept.split())
+    if concept.concept == "":
+        raise Problem(message="This concept has no name. Give it one in the file, under “concept”.")
+    check check_names(&concept.principles, 1)
+    return concept
+
+# Gets principles and how deep they are, refuses those without a name and those too deep.
+# Needed because a file can come from anywhere.
+priv manual fn check_names(principles: &vector[Principle], depth: size) raises Problem:
+    if depth > DEEPEST and len(principles) > 0:
+        raise Problem(message=f"This concept is more than {DEEPEST} levels deep. Nobody reads that far.")
+    for one in principles:
+        if one.name.strip() == "":
+            raise Problem(message="A principle has no name in this file.")
+        check check_names(&one.sub_principles, depth + 1)
+
+# Gets the name of a concept, gives a name that every system accepts for a file.
+# Needed because a concept can hold any character.
+priv manual fn file_name(name: &str) -> str:
+    mut kept: str = name.lower()
+    for mark in ["/", "\\", ":", "*", "?", "\"", "<", ">", "|", ".", "'", "’", "“", "”", ",", "\t"]:
+        kept = kept.replace(&mark, " ")
+    kept = "-".join(&kept.split())
+    return kept if kept != "" else "concept"

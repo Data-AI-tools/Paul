@@ -1,0 +1,15 @@
+from serving.tabs import Tabs
+from thinking.mind import Mind
+from thread import atomic, mutex
+
+# What the threads that answer share: a door that one watches at a time, the model and the
+# saved files, that one uses at a time and takes in this order, the tabs open, whether one ever was,
+# whether the model is being prepared, and whether to go on.
+manual struct Office:
+    door: mutex[i64]
+    mind: mutex[Mind]
+    files: mutex[i64]
+    tabs: mutex[Tabs]
+    visited: atomic[bool]
+    preparing: atomic[bool]
+    open: atomic[bool]

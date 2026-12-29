@@ -1,0 +1,15 @@
+# Gets what somebody typed, tells if they say yes and nothing else.
+# Needed because a yes answers what Paul just asked.
+manual fn is_agreement(text: &str) -> bool:
+    return is_one_of(text, &["yes", "yes please", "yep", "yeah", "ok", "okay", "sure", "of course", "go", "go ahead", "yes go ahead", "do it", "yes do it", "go on", "continue", "please do", "yes delete it", "delete it", "yes replace it", "replace it"])
+
+# Gets what somebody typed, tells if they say no, or that they are done.
+# Needed because nothing more has to happen then.
+manual fn is_refusal(text: &str) -> bool:
+    return is_one_of(text, &["no", "nope", "no thanks", "no thank you", "not now", "never mind", "nevermind", "cancel", "stop", "keep it", "no keep it", "nothing", "that's all", "thats all", "that is all", "that's it", "that is it", "done", "i'm done", "i am done", "finished", "that's enough", "enough"])
+
+# Gets a text and short answers, tells if it is one of them, however it is typed.
+# Needed to answer at once, without the model.
+priv manual fn is_one_of(text: &str, answers: &vector[str]) -> bool:
+    const plain: str = " ".join(&text.lower().replace("’", "'").replace(".", " ").replace("!", " ").replace(",", " ").split())
+    return plain in answers

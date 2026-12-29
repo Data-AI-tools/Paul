@@ -1,0 +1,60 @@
+from testing import equal, expect
+from dividing.concept import Concept, Principle
+from dividing.context import name_at, said_before, way_to
+from dividing.going_down import go_deeper, next_place
+from dividing.places import place_of, place_text, words_of
+from dividing.telling import to_answer, to_divide
+from dividing.tree import all_places, principle_at, put_under, take_away, under
+
+# Gives a concept with two levels.
+# Needed by several checks.
+managed fn bread() -> Concept:
+    gas = Principle(name="Trapped gas", statement="Bubbles stay inside.", sub_principles=[Principle(name="Living yeast"), Principle(name="Time", first_principle=True)])
+    return Concept(concept="Bread", principles=[Principle(name="Heat", first_principle=True), gas, Principle(name="Water")])
+
+# Gets a place or none, gives it as text.
+# Needed to compare it.
+managed fn spot(place: Optional[vector[size]]) -> str:
+    return "none" if place is None else place_text(place)
+
+# Checks how a number points to a principle.
+# Needed because everybody answers with numbers.
+@test
+managed fn places():
+    equal(place_text([1, 0]), "2.1")
+    equal(place_text([]), "")
+    equal(spot(place_of("2.10")), "2.10")
+    equal(spot(place_of("second")), "2")
+    expect(place_of("0") is None and place_of("1.0") is None and place_of("1..2") is None and place_of("bread") is None and place_of("") is None)
+    expect(place_of("99999999999999999999.1") is None)
+    equal(words_of("Divide (2.1), please..."), ["divide", "2.1", "please"])
+
+# Checks that principles are found, replaced and taken away where they are.
+# Needed because a mistake here would lose somebody's work.
+@test
+managed fn tree():
+    concept = bread()
+    equal(name_at(concept, [1, 0]), "Living yeast")
+    expect(principle_at(concept.principles, [1, 5]) is None and principle_at(concept.principles, [0, 0]) is None and principle_at(concept.principles, []) is None)
+    equal(len(all_places(concept.principles, [])), 5)
+    equal(spot(next_place(concept)), "3")
+    put_under(concept.principles, [2], [Principle(name="Bonds", first_principle=True)])
+    equal(spot(next_place(concept)), "2.1")
+    take_away(concept.principles, [1, 0])
+    expect(next_place(concept) is None)
+    expect(go_deeper(concept.principles) and not go_deeper(under(concept, [1])))
+    put_under(concept.principles, [0], [Principle(name="Energy"), Principle(name="Air")])
+    expect(not concept.principles[0].first_principle)
+    put_under(concept.principles, [], [])
+    equal(len(concept.principles), 0)
+
+# Checks what the model is told about a principle.
+# Needed because without it, a division goes in circles.
+@test
+managed fn context():
+    concept = bread()
+    equal(way_to(concept, [1, 0]), "Bread > Trapped gas > Living yeast")
+    equal(said_before(concept, [1, 0]), ["Heat", "Trapped gas", "Water", "Living yeast", "Time"])
+    equal(to_divide(concept, [], []), "Bread\nOpinion on: the one that can be disputed")
+    equal(to_divide(concept, [1], ["Air"]), "Trapped gas\nIn: Bread > Trapped gas\nMeaning: Bubbles stay inside.\nForbidden: Air, Heat, Trapped gas, Water\nLook for: what makes this possible in people, in matter or in logic\nTheir view: the forbidden ones do not convince, take a completely different angle\nOpinion on: the hardest one to get")
+    equal(to_answer(concept, [1], "why?"), "Bread > Trapped gas\nPrinciple: Trapped gas. Bubbles stay inside.\nPrinciples: Living yeast, Time\nThey say: why?")

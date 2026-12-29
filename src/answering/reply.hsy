@@ -1,0 +1,23 @@
+from answering.ask import Ask, Choice
+from exporting.handed_file import HandedFile
+
+# One line of an answer, set back by `level`: the name of a principle if it is one, what it says,
+# a mark after it, and what can be done about it.
+manual struct Row:
+    text: str
+    name: str = ""
+    mark: str = ""
+    level: i64 = 0
+    choices: vector[Choice] = []
+
+# An answer: a title, lines, a remark, what can be done next, what the next words typed
+# answer, if anything, the concept and the place it is about, and the files to hand over.
+manual struct Reply:
+    title: str
+    rows: vector[Row] = []
+    note: str = ""
+    choices: vector[Choice] = []
+    following: Optional[Ask] = None
+    concept: str = ""
+    place: str = ""
+    files: vector[HandedFile] = []

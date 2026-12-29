@@ -1,0 +1,4 @@
+# A file to hand over: its name and its text.
+manual struct HandedFile:
+    name: str
+    text: str

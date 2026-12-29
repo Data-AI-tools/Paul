@@ -1,0 +1,15 @@
+{
+  "concept": "Bread",
+  "principles": [
+    { "name": "Heat", "statement": "Dough turns solid once it is hot enough.", "first_principle": true },
+    {
+      "name": "Trapped gas",
+      "statement": "Bubbles kept inside make a crumb instead of a brick.",
+      "sub_principles": [
+        { "name": "Living yeast", "statement": "It eats sugar and gives off gas." },
+        { "name": "Time", "statement": "Yeast grows at its own pace.", "first_principle": true }
+      ]
+    },
+    { "name": "Water", "statement": "Flour proteins only link up when wet." }
+  ]
+}

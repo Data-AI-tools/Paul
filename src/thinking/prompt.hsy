@@ -1,0 +1,32 @@
+# What the model is told, once: how to sort a text among a few words, or, without words, how to write.
+# `short` tells if it sorts as well when the text is only to be completed, which is faster.
+manual struct Prompt:
+    name: str
+    rules: str
+    words: vector[str] = []
+    short: bool = False
+
+# Gives the way to find what a message asks for, in the order of `Aim`.
+# Needed because people do not speak in commands.
+manual fn request_prompt() -> Prompt:
+    return Prompt(name="requests", rules=embed("requests.txt"), words=["concept", "divide", "again", "question", "help", "other"], short=True)
+
+# Gives the way to divide an idea into what it rests on.
+# Needed for everything Paul finds.
+manual fn division_prompt() -> Prompt:
+    return Prompt(name="divisions", rules=embed("divisions.txt"))
+
+# Gives the way to tell a first principle from one that rests on something simpler.
+# Needed to know where to stop.
+manual fn bedrock_prompt() -> Prompt:
+    return Prompt(name="bedrock", rules=embed("bedrock.txt"), words=["deeper", "bottom"], short=True)
+
+# Gives the way to answer a question or a doubt about a principle.
+# Needed because a division is worth discussing.
+manual fn answer_prompt() -> Prompt:
+    return Prompt(name="answers", rules=embed("answers.txt"))
+
+# Gives everything the model is told, the soonest needed first.
+# Needed to make a model read it ahead.
+manual fn all_prompts() -> vector[Prompt]:
+    return [request_prompt(), division_prompt(), bedrock_prompt(), answer_prompt()]

@@ -1,0 +1,51 @@
+from answering.ask import Ask
+from answering.dividing_answers import answer_again, answer_divide
+from answering.helping import without_model
+from answering.message_answer import answer_message, place_in
+from answering.option_answers import answer_choose
+from answering.reply import Reply
+from answering.routing import reply_to
+from answering.writing import reply_with
+from common.problem import Problem
+from thinking.ending import is_agreement, is_refusal
+from thinking.mind import Mind
+from thinking.waking import wake
+
+# Gets what the page asks, tells if the model may be needed to answer it.
+# Needed so that everything else works while the model is busy.
+manual fn needs_mind(ask: &Ask) -> bool:
+    return f" {ask.action} " in " question divide insist again start_over confirm choose_model "
+
+# Gets a request that needs the model, gives the answer, whatever happens.
+# Needed so that a problem is told like any other answer.
+manual fn reply_with_mind(ask: &Ask, mind: &mut Mind) -> Reply:
+    try:
+        if ask.action == "choose_model":
+            return check answer_choose(ask, mind)
+        if ask.action == "confirm":
+            return check answer_confirm(ask, mind)
+        return check answer_question(ask, mind)
+    except Problem as e:
+        return Reply(title=e.message.copy(), concept=ask.concept.copy(), place=ask.place.copy())
+
+# Gets a message or a click on a division, gives the answer.
+# Needed because both lead to the same work.
+priv manual fn answer_question(ask: &Ask, mind: &mut Mind) -> Reply raises Problem:
+    if ask.action == "question":
+        return check answer_message(ask, mind)
+    if not check wake(mind) or mind.model is None:
+        return without_model()
+    if ask.action == "divide" or ask.action == "insist":
+        return check answer_divide(&ask.concept, &place_in(ask), ask.action == "insist", &mind.model)
+    return check answer_again(&ask.concept, &place_in(ask), ask.action == "start_over", &mind.model)
+
+# Gets what Paul wanted to be sure of, then the words typed on the last line, does it if they agree.
+# Needed because people type “yes” rather than click; anything else is a new message.
+priv manual fn answer_confirm(ask: &Ask, mind: &mut Mind) -> Reply raises Problem:
+    const lines: vector[str] = ask.value.split("\n")
+    const words: str = lines[len(lines) - 1].strip()
+    if is_refusal(&words):
+        return reply_with("Fine, nothing changes.")
+    const action: str = lines[0].copy() if is_agreement(&words) and lines[0] != "confirm" else "question"
+    const next: Ask = Ask(action=action.copy(), concept=ask.concept.copy(), place=ask.place.copy(), value=words)
+    return check answer_question(&next, mind) if action == "question" or needs_mind(&next) else reply_to(&next)

@@ -1,0 +1,42 @@
+from thinking.numbering import digits_of, number_of
+
+# Gets where a principle is, gives it as people read it, such as “2.1”.
+# Needed because a principle is named by its number.
+manual fn place_text(place: &vector[size]) -> str:
+    mut parts: vector[str] = []
+    for at in place:
+        parts.push(f"{at + 1}")
+    return ".".join(&parts)
+
+# Gets a word such as “2.1”, “2” or “second”, gives where it points, or none if it is another word.
+# Needed because people answer with numbers.
+manual fn place_of(word: &str) -> Optional[vector[size]]:
+    const parts: vector[str] = word.strip().split(".")
+    if len(parts) == 1:
+        const number: Optional[size] = number_of(&parts[0])
+        if number is None or number == 0:
+            return None
+        const single: vector[size] = [number - 1]
+        return single
+    mut place: vector[size] = []
+    for part in &parts:
+        const number: Optional[size] = digits_of(part)
+        if number is None or number == 0:
+            return None
+        place.push(number - 1)
+    return place
+
+# Gets a text, gives its words in lower case, without what surrounds them; “2.” and “(2)” become “2”.
+# Needed to compare them, however they are typed.
+manual fn words_of(text: &str) -> vector[str]:
+    mut plain: str = text.lower().replace("’", "'")
+    for mark in [",", ";", ":", "!", "?", "(", ")", "“", "”", "\"", "#", "&", "\n"]:
+        plain = plain.replace(&mark, " ")
+    mut words: vector[str] = []
+    for word in plain.split():
+        mut kept: str = word.copy()
+        while kept.ends_with("."):
+            kept = kept.byte_slice(0, byte_len(kept) - 1)
+        if kept != "":
+            words.push(kept)
+    return words

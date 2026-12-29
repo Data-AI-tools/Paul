@@ -1,0 +1,46 @@
+from dividing.concept import Concept, Principle
+from dividing.context import name_at, said_before, way_to
+from dividing.tree import all_places, principle_at, under
+
+# What makes another division really different, and each step go down rather than sideways.
+comptime OTHERWISE: str = "the forbidden ones do not convince, take a completely different angle"
+comptime DOWN: str = "what makes this possible in people, in matter or in logic"
+
+# Gets a concept, a place and names to avoid, gives what the model reads to divide what is there.
+# Needed because the model knows nothing of what was said before.
+manual fn to_divide(concept: &Concept, place: &vector[size], refused: &vector[str]) -> str:
+    mut text: str = name_at(concept, place)
+    const here: Optional[Principle] = principle_at(&concept.principles, place)
+    if here is not None:
+        text += f"\nIn: {way_to(concept, place)}"
+        if here.statement != "":
+            text += f"\nMeaning: {here.statement}"
+    mut forbidden: vector[str] = refused.copy()
+    forbidden.extend(said_before(concept, place))
+    if len(forbidden) > 0:
+        text += f"\nForbidden: {", ".join(&forbidden)}"
+    if here is not None:
+        text += f"\nLook for: {DOWN}"
+    if len(refused) > 0:
+        text += f"\nTheir view: {OTHERWISE}"
+    return f"{text}\nOpinion on: {opinion_on(len(all_places(&concept.principles, &[])) + len(refused))}"
+
+# Gets a number, gives what Paul's opinion is about this time.
+# Needed because left alone, the model always says the same thing.
+priv manual fn opinion_on(turn: size) -> str:
+    const subjects: vector[str] = ["the one everybody neglects", "the one that can be disputed", "the hardest one to get", "the one to keep if there was only one"]
+    return subjects[turn % len(subjects)].copy()
+
+# Gets a concept, a place and what somebody says about it, gives what the model reads to answer.
+# Needed because an answer has to be about the principles found, not about anything.
+manual fn to_answer(concept: &Concept, place: &vector[size], words: &str) -> str:
+    const here: Optional[Principle] = principle_at(&concept.principles, place)
+    mut names: vector[str] = []
+    for one in under(concept, place):
+        names.push(one.name.copy())
+    mut text: str = way_to(concept, place)
+    if here is not None:
+        text += f"\nPrinciple: {here.name}. {here.statement}"
+    if len(names) > 0:
+        text += f"\nPrinciples: {", ".join(&names)}"
+    return f"{text}\nThey say: {words}"

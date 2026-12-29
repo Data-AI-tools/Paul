@@ -1,0 +1,48 @@
+from dividing.concept import Concept, Principle
+
+# Gets principles and a place, gives the principle there, or none.
+# Needed because a number typed may point to nothing.
+manual fn principle_at(principles: &vector[Principle], place: &vector[size]) -> Optional[Principle]:
+    if len(place) == 0 or place[0] >= len(principles):
+        return None
+    if len(place) == 1:
+        return principles[place[0]].copy()
+    return principle_at(&principles[place[0]].sub_principles, &place[1:])
+
+# Gets principles, a place and what is found under it, puts it there instead of what was.
+# Needed after each division; an empty place is the concept itself.
+manual fn put_under(principles: &mut vector[Principle], place: &vector[size], owned found: vector[Principle]):
+    if len(place) == 0:
+        principles = found
+    elif len(place) == 1:
+        principles[place[0]].first_principle = False
+        principles[place[0]].sub_principles = found
+    else:
+        put_under(&mut principles[place[0]].sub_principles, &place[1:], found)
+
+# Gets principles and a place, takes away what is there.
+# Needed when somebody does not want a principle.
+manual fn take_away(principles: &mut vector[Principle], place: &vector[size]):
+    if len(place) == 1:
+        principles.remove(place[0])
+    else:
+        take_away(&mut principles[place[0]].sub_principles, &place[1:])
+
+# Gets a concept and a place, gives the principles right under it.
+# Needed because the concept and its principles are divided in the same way.
+manual fn under(concept: &Concept, place: &vector[size]) -> vector[Principle]:
+    if len(place) == 0:
+        return concept.principles.copy()
+    const here: Optional[Principle] = principle_at(&concept.principles, place)
+    return here.sub_principles.copy() if here is not None else []
+
+# Gets principles and the place above them, gives the place of each one and of all that is under them.
+# Needed to look for one of them.
+manual fn all_places(principles: &vector[Principle], above: &vector[size]) -> vector[vector[size]]:
+    mut places: vector[vector[size]] = []
+    for i in range(len(principles)):
+        mut place: vector[size] = above.copy()
+        place.push(i)
+        places.push(place.copy())
+        places.extend(all_places(&principles[i].sub_principles, &place))
+    return places

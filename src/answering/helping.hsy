@@ -1,0 +1,24 @@
+from answering.reply import Reply
+from answering.writing import menu_line, reply_with
+
+# Tells what Paul does and what to say to him.
+# Needed when somebody asks how it works.
+manual fn about_paul() -> Reply:
+    mut reply: Reply = reply_with("Give me a concept and I'll take it apart, down to its first principles.")
+    reply.note = "Then give me a number to go deeper, tell me when you disagree, or say “remove 2”. “Export” gives you the whole thing as JSON."
+    return reply
+
+# Answers what has nothing to do with a concept.
+# Needed so that nobody is left without a next step.
+manual fn small_talk() -> Reply:
+    mut reply: Reply = reply_with("I'm not much for small talk, but I'm good at taking ideas apart.")
+    reply.note = "Give me one: a word is enough."
+    return reply
+
+# Tells that a model is needed.
+# Needed because Paul finds nothing without one.
+manual fn without_model() -> Reply:
+    mut reply: Reply = reply_with("I'll be honest: without a local model, I can't think.")
+    reply.note = "I can still open, import and export what you have."
+    reply.choices.push(menu_line("options", "Choose a model", ""))
+    return reply

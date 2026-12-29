@@ -1,0 +1,36 @@
+from ai import llm
+from ai.llm import LlmError, Message, Model, Role
+from thinking.prompt import Prompt
+
+# Gets a way of sorting, gives what the model reads before and after the text to sort.
+# Needed to read what never changes only once.
+manual fn halves_of(model: &Model, prompt: &Prompt) -> (str, str) raises LlmError:
+    if completes(model, prompt):
+        return (prompt.rules.copy(), " =")
+    mut messages: vector[Message] = []
+    messages.push(Message(role=Role.User, text=prompt.rules + "@@@"))
+    const whole: str = check llm.chat_text(model, &messages)
+    const at: size = byte_len(whole.split("@@@")[0])
+    mut after: str = whole.byte_slice(at + 3, byte_len(whole))
+    if thinks(model):
+        after += "<think>\n\n</think>\n\n"
+    return (whole.byte_slice(0, at), after)
+
+# Tells if the text is written as something to complete rather than as a conversation.
+# Needed because Qwen 3 then reads half as much and sorts signs as well; others do worse.
+manual fn completes(model: &Model, prompt: &Prompt) -> bool:
+    return prompt.short and thinks(model)
+
+# Tells if the model is one that thinks before it answers.
+# Needed because such a model must be told that it has already thought.
+priv manual fn thinks(model: &Model) -> bool:
+    return llm.count_tokens(model, "<think>") == llm.count_tokens(model, "") + 1
+
+# The longest text the model is given from what somebody typed, in characters.
+comptime LONGEST: size = 400
+
+# Gets what somebody typed, gives it on one line, short, and without what a model takes for its own marks.
+# Needed because what somebody types is never trusted.
+manual fn on_one_line(text: &str) -> str:
+    const line: str = " ".join(&text.replace("<|", " ").split())
+    return line[:LONGEST] if len(line) > LONGEST else line

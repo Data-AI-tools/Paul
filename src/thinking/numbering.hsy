@@ -1,0 +1,51 @@
+# The most ideas a number can name.
+comptime MOST: size = 999
+
+# Gets a word such as “3”, “third” or “three”, gives its number.
+# Needed because people type numbers in several ways.
+manual fn number_of(word: &str) -> Optional[size]:
+    const places: vector[str] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th", "8th", "9th", "10th"]
+    const ranks: vector[str] = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"]
+    const names: vector[str] = ["", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+    for i in range(len(names)):
+        if word == places[i] or word == ranks[i] or (i > 0 and word == names[i]):
+            return i + 1
+    return digits_of(word)
+
+# Gets a word, gives the number its digits write, up to the most ideas there can be.
+# Needed because what somebody types is never trusted.
+manual fn digits_of(word: &str) -> Optional[size]:
+    mut number: size = 0
+    if word == "":
+        return None
+    for b in word.bytes():
+        if b < 48 or b > 57 or number > MOST:
+            return None
+        number = number * 10 + size(b - 48)
+    return number if number <= MOST else None
+
+# Gets the words of a pick and how many ideas were shown, adds the ideas they name, or takes them away.
+# Needed for “1 to 3”, “all” and “all but 2”.
+manual fn take(words: &vector[str], shown: size, numbers: &mut vector[size], away: &mut bool):
+    mut before: Optional[size] = None
+    for i in range(len(words)):
+        if f" {words[i]} " in " but not except without besides ":
+            away = True
+        const all: bool = words[i] == "all" or words[i] == "everything"
+        const here: Optional[size] = number_of(&words[i])
+        if all or here is not None:
+            const last: size = shown if all else here if here is not None else 0
+            const span: bool = i > 0 and words[i - 1] == "to" and before is not None
+            const start: size = 1 if all else before if span and before is not None else last
+            put(start, min(&last, shown), numbers, away)
+            before = last
+
+# Gets the first and the last number of a run, adds them once each, or takes them away.
+# Needed so that nothing is picked twice.
+priv manual fn put(start: size, last: size, numbers: &mut vector[size], away: bool):
+    for number in range(max(&start, size(1)), last + 1):
+        const at: Optional[size] = numbers.find(&number)
+        if at is not None and away:
+            numbers.remove(at)
+        elif at is None and not away:
+            numbers.push(number)

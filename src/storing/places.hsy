@@ -1,0 +1,22 @@
+import fs
+import os
+from common.files import need_folder
+from common.problem import Problem
+
+# Gives the folder where Paul keeps everything.
+# Needed because concepts and options must be found again next time.
+manual fn home() -> str raises Problem:
+    const chosen: Optional[str] = os.env("PAUL_HOME")
+    if chosen is not None and chosen != "":
+        return chosen
+    const user: Optional[str] = os.env("HOME")
+    if user is None:
+        raise Problem(message="The home folder cannot be found. Say where to keep the concepts with PAUL_HOME.")
+    return fs.join(&user, ".paul")
+
+# Gets the name of a file, gives its path in Paul's folder.
+# Needed for the concepts and the options.
+manual fn home_file(name: &str) -> str raises Problem:
+    const folder: str = check home()
+    check need_folder(&folder)
+    return fs.join(&folder, name)

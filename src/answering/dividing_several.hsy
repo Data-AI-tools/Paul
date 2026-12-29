@@ -1,0 +1,28 @@
+from ai.llm import Model
+from answering.dividing_answers import answer_divide
+from answering.reply import Reply
+from answering.writing import reply_with
+from common.problem import Problem
+from dividing.going_down import next_place
+from storing.concepts_file import open_concept
+
+# How many principles are divided at once; each one takes the model a while.
+comptime AT_ONCE: size = 3
+
+# Gets a concept's name and places, divides what is there, or the next one that can be.
+# Needed for “2 and 3” as for “go deeper”.
+manual fn divide_all(name: &str, places: &vector[vector[size]], model: &Model) -> Reply raises Problem:
+    if len(places) == 0:
+        const next: Optional[vector[size]] = next_place(&check open_concept(name))
+        if next is None:
+            return reply_with("There is nothing left to divide: we are at the bottom.")
+        return check answer_divide(name, &next, False, model)
+    mut reply: Reply = check answer_divide(name, &places[0], False, model)
+    for i in range(1, min(&len(places), AT_ONCE)):
+        const more: Reply = check answer_divide(name, &places[i], False, model)
+        if more.following is not None:
+            continue
+        reply.rows.extend(more.rows.copy())
+        reply.title = f"{reply.title}, {more.title}"
+        reply.note = more.note.copy()
+    return reply

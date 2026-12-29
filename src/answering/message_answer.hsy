@@ -1,0 +1,49 @@
+from ai.llm import Model
+from answering.ask import Ask
+from answering.concept_answers import answer_export, answer_remove
+from answering.discussing import answer_words
+from answering.dividing_answers import answer_again
+from answering.dividing_several import divide_all
+from answering.helping import without_model
+from answering.reply import Reply
+from answering.writing import reply_with
+from common.problem import Problem
+from dividing.places import place_of
+from thinking.ending import is_agreement, is_refusal
+from thinking.mind import Mind
+from thinking.orders import Order, order_in, wants_export
+from thinking.waking import wake
+
+# Gets a message typed by hand, answers it, with the help of the model if it is not obvious.
+# Needed because people do not speak in commands.
+manual fn answer_message(ask: &Ask, mind: &mut Mind) -> Reply raises Problem:
+    const order: Order = order_in(&ask.value)
+    if ask.concept != "":
+        match &order:
+            case Order.Remove(places):
+                return check answer_remove(&ask.concept, places)
+            case _:
+                pass
+        if wants_export(&ask.value):
+            return check answer_export(&ask.concept)
+        if is_refusal(&ask.value):
+            return reply_with("Fine by me. It's all saved, come back when you like.")
+    if not check wake(mind) or mind.model is None:
+        return without_model()
+    if ask.concept == "":
+        return check answer_words(ask, &[], &mind.model)
+    match &order:
+        case Order.Divide(places):
+            return check divide_all(&ask.concept, places, &mind.model)
+        case Order.Again(places):
+            return check answer_again(&ask.concept, &(places[0].copy() if len(places) > 0 else place_in(ask)), False, &mind.model)
+        case Order.Unclear(places):
+            return check divide_all(&ask.concept, &[], &mind.model) if is_agreement(&ask.value) else check answer_words(ask, places, &mind.model)
+        case Order.Remove(_):
+            return check answer_words(ask, &[], &mind.model)
+
+# Gets a request, gives the place it is about, or the concept itself.
+# Needed because “try again” is about what was just shown.
+manual fn place_in(ask: &Ask) -> vector[size]:
+    const place: Optional[vector[size]] = place_of(&ask.place)
+    return place if place is not None else []

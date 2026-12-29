@@ -1,0 +1,74 @@
+from answering.ask import Ask
+from answering.dividing_answers import concept_with
+from answering.reply import Reply
+from answering.showing import ask_first, show_under, show_whole
+from answering.writing import reply_with
+from common.problem import Problem
+from dividing.concept import Concept
+from dividing.context import name_at
+from dividing.places import place_of, place_text
+from dividing.tree import take_away
+from exporting.exporting import concept_in, json_file
+from storing.concepts_file import concept_position, drop_concept, load_concepts, open_concept, put_concept
+
+# Gets a concept's name, hands over the JSON file that describes it.
+# Needed to show the principles in any other tool.
+manual fn answer_export(name: &str) -> Reply raises Problem:
+    const concept: Concept = check open_concept(name)
+    mut reply: Reply = Reply(title=f"Here is “{concept.concept}”.", concept=concept.concept.copy())
+    reply.files.push(json_file(&concept))
+    reply.note = "Each principle holds its “sub_principles”, all the way down."
+    return reply
+
+# Gets the text of a JSON file, saves the concept it describes under a free name, and shows it.
+# Needed to go on with a division made elsewhere; nothing is ever replaced.
+manual fn answer_import(text: &str) -> Reply raises Problem:
+    mut concept: Concept = check concept_in(text)
+    const concepts: vector[Concept] = check load_concepts()
+    const name: str = concept.concept.copy()
+    mut number: size = 2
+    while concept_position(&concepts, &concept.concept) is not None:
+        concept.concept = f"{name} ({number})"
+        number += 1
+    check put_concept(&concept)
+    return show_whole(&concept)
+
+# Gets a concept's name and if they are sure, deletes it, or asks first.
+# Needed so that the list only holds what is worth keeping.
+manual fn answer_forget(name: &str, sure: bool) -> Reply raises Problem:
+    const concept: Concept = check open_concept(name)
+    if not sure:
+        return ask_first(f"Delete “{concept.concept}”?", "It goes away for good. Export it first if you hesitate.", "forget_it", "Yes, delete it", name, "")
+    check drop_concept(name)
+    return reply_with(f"“{concept.concept}” is gone. What's next?")
+
+# Gets a concept's name and places in it, takes away what is there and shows what is left.
+# Needed when a principle does not deserve its place; the last ones go first, so that the numbers stay true.
+manual fn answer_remove(name: &str, places: &vector[vector[size]]) -> Reply raises Problem:
+    mut concept: Concept = check open_concept(name)
+    mut names: vector[str] = []
+    mut keys: vector[str] = []
+    for place in places:
+        _ = check concept_with(name, place)
+        if key_of(place) not in keys:
+            keys.push(key_of(place))
+            names.push(f"“{name_at(&concept, place)}”")
+    mut above: vector[size] = []
+    for key in sorted(&keys, reverse=True):
+        const place: Optional[vector[size]] = place_of(&key)
+        if place is not None:
+            take_away(&mut concept.principles, &place)
+            above = place[:len(place) - 1]
+    check put_concept(&concept)
+    mut reply: Reply = show_under(&concept, &above, "") if len(places) == 1 and len(concept.principles) > 0 else show_whole(&concept)
+    reply.title = f"Out: {", ".join(&names)}."
+    return reply
+
+# Gets a place, gives a text that sorts as the places do.
+# Needed because “10” comes after “9”.
+priv manual fn key_of(place: &vector[size]) -> str:
+    mut parts: vector[str] = []
+    for at in place:
+        const number: str = f"{at + 1}"
+        parts.push("0000"[len(number):] + number if len(number) < 4 else number)
+    return ".".join(&parts)

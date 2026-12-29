@@ -1,0 +1,22 @@
+from serving.office import Office
+from thinking.preparing import prepare_next, wake_early
+from time import sleep
+
+# How long to wait between two instructions, for a message to pass, and between two looks, in seconds.
+comptime BREATH: f64 = 0.05
+comptime REST: f64 = 0.3
+
+# Makes the model ready once the page shows, as long as Paul is open.
+# Needed because reading its instructions is what takes it the longest, and loading it slows the browser down.
+manual fn prepare(office: &Office):
+    while office.open.load() and not office.visited.load():
+        sleep(BREATH)
+    sleep(REST)
+    with office.mind as mind:
+        wake_early(mind)
+    while office.open.load():
+        mut more: bool = False
+        with office.mind as mind:
+            more = prepare_next(mind, &office.open)
+            office.preparing.store(more)
+        sleep(BREATH if more else REST)

@@ -1,0 +1,76 @@
+from testing import equal, expect
+from dividing.concept import Principle
+from dividing.places import place_text
+from dividing.reading import division_in
+from thinking.ending import is_agreement, is_refusal
+from thinking.naming import concept_name, place_named
+from thinking.orders import Order, order_in, wants_export
+
+# Gets a place or none, gives it as text.
+# Needed to compare it.
+managed fn spot(place: Optional[vector[size]]) -> str:
+    return "none" if place is None else place_text(place)
+
+# Gets a message, gives what it orders as a short text.
+# Needed to compare it.
+manual fn ordered(text: &str) -> str:
+    match order_in(text):
+        case Order.Divide(places):
+            return f"divide {places}"
+        case Order.Remove(places):
+            return f"remove {places}"
+        case Order.Again(places):
+            return f"again {places}"
+        case Order.Unclear(places):
+            return f"unclear {places}"
+
+# Checks which messages are understood without the model.
+# Needed because these must be right every time.
+@test
+managed fn orders():
+    equal(ordered("2.1"), "divide [[1, 0]]")
+    equal(ordered("1 and 3, please"), "divide [[0], [2]]")
+    equal(ordered("Go deeper on the second one"), "divide [[1]]")
+    equal(ordered("go deeper"), "divide []")
+    equal(ordered("Remove 2"), "remove [[1]]")
+    equal(ordered("try again"), "again []")
+    equal(ordered("another division of 2"), "unclear [[1]]")
+    equal(ordered("divide it differently"), "again []")
+    equal(ordered("World War 2"), "unclear [[1]]")
+    equal(ordered("remove trust"), "unclear []")
+    equal(ordered("yes"), "unclear []")
+    equal(ordered(""), "unclear []")
+    expect(wants_export("Export it as JSON please") and wants_export("can you export?") and not wants_export("The export trade") and not wants_export(""))
+
+# Checks the short answers.
+# Needed because a yes can delete something.
+@test
+managed fn answers():
+    expect(is_agreement("Yes!") and is_agreement("go ahead") and not is_agreement("yes but no") and not is_agreement(""))
+    expect(is_refusal("No, thanks.") and is_refusal("that's enough") and not is_refusal("no, justice"))
+
+# Checks that a sentence gives the name of a concept.
+# Needed because nobody types a name alone every time.
+@test
+managed fn names():
+    equal(concept_name("justice"), "Justice")
+    equal(concept_name("Divide justice into principles."), "Justice")
+    equal(concept_name("What is democracy?"), "Democracy")
+    equal(concept_name("How do planes fly?"), "How do planes fly?")
+    equal(concept_name("I'd like to understand the concept of inflation"), "Inflation")
+    equal(concept_name("élan vital"), "Élan vital")
+    equal(concept_name("   "), "")
+    principles = [Principle(name="Trust"), Principle(name="Public trust", sub_principles=[Principle(name="Fair rules")])]
+    equal(spot(place_named(principles, "why public trust?")), "2")
+    equal(spot(place_named(principles, "I don't like “fair rules”")), "2.1")
+    expect(place_named(principles, "trustworthy") is None)
+
+# Checks that only clean lines are kept from what the model writes.
+# Needed because a model can write anything.
+@test
+managed fn divisions():
+    division = division_in("Living yeast | It eats sugar.\n2. **time** | It takes long.\n\nnonsense\n3. Heat | Already there.\n4. Time | Twice.\n5) 3D shape | It holds.\n| nothing |\n6. Empty |\nPaul: Honest — very.\n7. Late | Too late.", ["heat"])
+    equal([one.name for one in division.principles], ["Living yeast", "Time", "3D shape"])
+    equal(division.principles[1].statement, "It takes long.")
+    equal(division.opinion, "Honest, very.")
+    equal(len(division_in("", []).principles), 0)

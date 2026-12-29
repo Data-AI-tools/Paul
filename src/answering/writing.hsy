@@ -1,0 +1,17 @@
+from answering.ask import Ask, Choice
+from answering.reply import Reply
+
+# Gets a title, gives an answer with nothing else yet.
+# Needed as the start of every answer.
+manual fn reply_with(owned title: str) -> Reply:
+    return Reply(title=title)
+
+# Gets an action, the words of a button, its question, a concept and a place in it, gives the button.
+# Needed because each answer leads to the next step.
+manual fn choice(action: &str, owned label: str, owned question: str, concept: &str, place: &str) -> Choice:
+    return Choice(label=label, question=question, ask=Ask(action=action.copy(), concept=concept.copy(), place=place.copy(), value=""))
+
+# Gets an action, the words of a line of the menu and a value, gives the line.
+# Needed for the options, which are about no concept.
+manual fn menu_line(action: &str, owned label: str, value: &str) -> Choice:
+    return Choice(label=label, question="", ask=Ask(action=action.copy(), concept="", place="", value=value.copy()))

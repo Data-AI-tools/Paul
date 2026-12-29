@@ -1,0 +1,51 @@
+import fs
+import os
+from io import IoError
+from answering.ask import Ask
+from answering.reply import Reply, Row
+from answering.writing import menu_line, reply_with
+from common.problem import Problem
+from storing.options_file import Options
+
+# Gets the options, gives the folder where the search for a model starts.
+# Needed so that the other models of the same folder are seen at once.
+manual fn starting_folder(options: &Options) -> str:
+    if options.model is not None and fs.exists(&fs.parent(&options.model)):
+        return fs.parent(&options.model)
+    const user: Optional[str] = os.env("HOME")
+    return user if user is not None else "/"
+
+# Gets a folder, shows the folders and the models it holds.
+# Needed because a web page cannot say where a chosen file is.
+manual fn answer_browse(ask: &Ask) -> Reply raises Problem:
+    mut reply: Reply = reply_with(ask.value.copy())
+    if fs.parent(&ask.value) != ask.value:
+        reply.choices.push(menu_line("browse", "Parent folder", &fs.parent(&ask.value)))
+    try:
+        mut paths: vector[str] = check fs.list_dir(&ask.value)
+        paths.sort()
+        for path in &paths:
+            const row: Optional[Row] = entry_row(path)
+            if row is not None:
+                reply.rows.push(row)
+    except IoError as e:
+        raise Problem(message=f"Cannot read “{ask.value}”: {e.reason}.")
+    if len(reply.rows) == 0:
+        reply.note = "No .gguf model or folder here. Paul reads Mistral, Llama and Qwen models in GGUF format."
+    return reply
+
+# Gets a path, gives its line if it is a folder or a model.
+# Needed to show only what helps to find a model.
+priv manual fn entry_row(path: &str) -> Optional[Row]:
+    const name: str = fs.name(path)
+    if name.starts_with("."):
+        return None
+    if fs.kind(path, fs.Kind.Dir):
+        mut folder: Row = Row(text=f"{name}/")
+        folder.choices.push(menu_line("browse", "Open", path))
+        return folder
+    if not fs.extension(&name.lower(), "gguf"):
+        return None
+    mut file: Row = Row(text=name.copy())
+    file.choices.push(menu_line("choose_model", "Use this model", path))
+    return file

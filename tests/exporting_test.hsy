@@ -1,0 +1,37 @@
+from testing import equal, expect
+from common.problem import Problem
+from dividing.concept import Concept, Principle
+from exporting.exporting import concept_in, json_file
+
+# Gets a text, tells if it is refused as a concept.
+# Needed by the checks of bad files.
+managed fn refused(text: str) -> bool:
+    try:
+        concept_in(text)
+    except Problem as e:
+        return e.message != ""
+    return False
+
+# Checks that a concept comes back as it left, and how the file is written.
+# Needed because other tools read it.
+@test
+managed fn exported():
+    deep = Principle(name="Trust", statement="People \"rely\" on it.", sub_principles=[Principle(name="Memory", first_principle=True)])
+    file = json_file(Concept(concept="What is a/b: “c”?", principles=[deep]))
+    equal(file.name, "what-is-a-b-c.json")
+    expect("\"sub_principles\"" in file.text and "\"first_principle\": true" in file.text)
+    back = concept_in(file.text)
+    equal(back.concept, "What is a/b: “c”?")
+    equal(back.principles[0].sub_principles[0].name, "Memory")
+    equal(json_file(Concept(concept="???")).name, "concept.json")
+
+# Checks that a file that describes nothing useful is refused.
+# Needed because a file can come from anywhere.
+@test
+managed fn refusals():
+    expect(refused("hello") and refused("{}") and refused("{\"concept\":\" \"}") and refused("{\"concept\":\"a\",\"principles\":[{\"name\":\"\"}]}"))
+    deep = "{\"name\":\"a\"}"
+    for _ in range(13):
+        deep = "{\"name\":\"a\",\"sub_principles\":[" + deep + "]}"
+    expect(refused("{\"concept\":\"a\",\"principles\":[" + deep + "]}"))
+    equal(concept_in("{\"concept\":\"a\",\"principles\":[{\"name\":\"b\"}]}").principles[0].statement, "")

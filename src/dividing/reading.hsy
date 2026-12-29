@@ -1,0 +1,52 @@
+from dividing.concept import Principle
+from dividing.places import place_of
+
+# The most principles kept from one division, and the longest name, in characters.
+comptime MOST: size = 5
+comptime LONGEST: size = 60
+
+# What the model wrote: the principles it found, and Paul's opinion about them.
+manual struct Division:
+    principles: vector[Principle]
+    opinion: str
+
+# Gets what the model wrote and the names already said, gives the division it describes.
+# Needed because what a model writes is never trusted: only clean and new lines are kept.
+manual fn division_in(text: &str, said: &vector[str]) -> Division:
+    mut division: Division = Division(principles=[], opinion="")
+    mut known: vector[str] = []
+    for name in said:
+        known.push(name.lower())
+    for line in text.split("\n"):
+        const plain: str = line.replace("**", "").replace("“", "").replace("”", "").strip()
+        if plain.starts_with("Paul:"):
+            division.opinion = plain[5:].replace(" — ", ", ").replace("—", ", ").strip()
+            break
+        const one: Optional[Principle] = principle_in(&plain)
+        if one is not None and one.name.lower() not in known and len(division.principles) < MOST:
+            known.push(one.name.lower())
+            division.principles.push(one)
+    return division
+
+# Gets a line such as “1. Water | It binds the flour.”, gives the principle it describes.
+# Needed for each line; a line in another form is left out.
+priv manual fn principle_in(line: &str) -> Optional[Principle]:
+    const parts: vector[str] = without_number(line).split("|")
+    if len(parts) < 2:
+        return None
+    const name: str = parts[0].strip()
+    const statement: str = parts[1].strip()
+    if name == "" or len(name) > LONGEST or statement == "":
+        return None
+    return Principle(name=name[:1].upper() + name[1:], statement=statement)
+
+# Gets a line, gives it without the number or the dash it starts with.
+# Needed because the page numbers the principles itself; “3D printing” keeps its number.
+priv manual fn without_number(line: &str) -> str:
+    if line.starts_with("- ") or line.starts_with("* "):
+        return line[2:]
+    const start: str = line.split(" ")[0]
+    for mark in [".", ")"]:
+        if start.ends_with(&mark) and place_of(&start.replace(&mark, "")) is not None:
+            return line.byte_slice(byte_len(start), byte_len(line))
+    return line.copy()

@@ -1,0 +1,33 @@
+import io
+import os
+from io import IoError, print
+from net import Listener
+from common.problem import Problem
+from serving.serving import listen_on, serve
+
+# Gets a port, opens Paul's page and answers it until it is closed.
+# Needed because everything Paul does goes through his page.
+manual fn run_page(port: i64, quiet: bool) raises Problem:
+    if port < 1024 or port > 65535:
+        raise Problem(message="The port must be between 1024 and 65535.")
+    const listener: Listener = check listen_on(i32(port))
+    const address: str = f"http://127.0.0.1:{port}/"
+    print(f"Paul is open: {address}")
+    print("He stops by himself a few seconds after you close its last tab, or with Ctrl-C here.")
+    try:
+        check io.flush(&io.stdout)
+    except IoError as _e:
+        pass
+    if not quiet:
+        show_page(&address)
+    serve(&listener)
+
+# Gets an address, opens it in the browser when there is one.
+# Needed so that nobody has to copy it.
+priv manual fn show_page(address: &str):
+    const opener: str = "open" if target.os == "macos" else "explorer" if target.os == "windows" else "xdg-open"
+    try:
+        if os.which(&opener) is not None:
+            check os.run(&[opener.copy(), address.copy()])
+    except IoError as _e:
+        print("Open this address in your browser.")

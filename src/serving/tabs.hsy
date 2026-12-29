@@ -1,0 +1,52 @@
+import io
+from io import File, IoError
+from time import Instant, elapsed, now
+
+# How long Paul waits after its last tab is closed, in seconds; reloading a page closes it for a moment.
+comptime GRACE: f64 = 2.0
+# How often the tabs are checked, in seconds.
+comptime PULSE: f64 = 0.5
+# What a tab receives first; the rest never ends, a character comes from time to time: “+” while
+# the model is being prepared, “.” otherwise.
+comptime START: str = "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n\r\n"
+
+# The connections that the open tabs keep, when they were last checked, and when the last one was closed.
+manual struct Tabs:
+    here: vector[File]
+    checked: Instant
+    empty_since: Optional[Instant]
+
+# Gives the tabs before any is open.
+# Needed when Paul starts; it waits for the first one as long as it takes.
+manual fn no_tabs() -> Tabs:
+    return Tabs(here=[], checked=now(), empty_since=None)
+
+# Gets the connection of a new tab, keeps it.
+# Needed because every browser closes it with the tab, even when it crashes.
+manual fn arrive(tabs: &mut Tabs, owned conn: File) raises IoError:
+    check io.sys_write(&conn, &START.bytes())
+    tabs.here.push(conn)
+    tabs.empty_since = None
+
+# Writes to each tab whether the model is being prepared, forgets those that are closed.
+# Needed to tell it to the person, and to know when nobody is left.
+manual fn check_tabs(tabs: &mut Tabs, preparing: bool):
+    if elapsed(&tabs.checked) < PULSE:
+        return
+    tabs.checked = now()
+    const before: size = len(tabs.here)
+    for back in range(before):
+        const at: size = before - 1 - back
+        try:
+            check io.sys_write(&tabs.here[at], &("+" if preparing else ".").bytes())
+        except IoError as _e:
+            tabs.here.remove(at)
+    if before > 0 and len(tabs.here) == 0:
+        tabs.empty_since = now()
+
+# Tells if the last tab was closed long enough ago.
+# Needed so that the model does not fill the memory of a computer nobody uses it on.
+manual fn is_over(tabs: &Tabs) -> bool:
+    if tabs.empty_since is None:
+        return False
+    return elapsed(&tabs.empty_since) > GRACE

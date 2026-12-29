@@ -1,0 +1,27 @@
+import fs
+from io import IoError
+from common.problem import Problem
+
+# Gets the path of a file, gives its text, or what it describes when its name ends with `.json`.
+# Needed to read back what Paul saved, and to say which file cannot be read.
+manual fn load[T = str](path: &str) -> T raises Problem:
+    try:
+        return check fs.load[T](path)
+    except IoError as e:
+        raise Problem(message=f"Cannot read “{path}”: {e.reason}.")
+
+# Gets a path and a text, or anything else to describe in a `.json` file, writes it there in one step.
+# Needed so that a file is never left half written.
+manual fn save[T](path: &str, value: &T) raises Problem:
+    try:
+        check fs.save(path, value)
+    except IoError as e:
+        raise Problem(message=f"Cannot write “{path}”: {e.reason}.")
+
+# Gets a folder, creates it with its parents when it is missing.
+# Needed before saving anything in it.
+manual fn need_folder(path: &str) raises Problem:
+    try:
+        check fs.make_dir(path, parents=True, mode=0o700)
+    except IoError as e:
+        raise Problem(message=f"Cannot create the folder “{path}”: {e.reason}.")

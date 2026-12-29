@@ -1,0 +1,55 @@
+import fs
+from ai import llm
+from ai.llm import LlmError, Model
+from io import IoError
+from common.problem import Problem
+from storing.options_file import Options, load_options, save_options
+from thinking.mind import Mind
+from thinking.prompt import all_prompts
+from thinking.readings import forget_readings
+
+# How much text the model can keep in view, in pieces of words: its instructions, a division and what it writes.
+comptime VIEW: size = 2048
+
+# Gives a mind without a model.
+# Needed when Paul starts, before its model is loaded.
+manual fn asleep() -> Mind:
+    return Mind(path="", model=None)
+
+# Gets the mind, loads the chosen model unless it is there already, tells if there is one.
+# Needed before asking anything to the model.
+manual fn wake(mind: &mut Mind) -> bool raises Problem:
+    const options: Options = check load_options()
+    if options.model is None:
+        return False
+    if mind.model is None or mind.path != options.model:
+        mind.model = None
+        mind.model = check model_in(&options.model)
+        mind.path = options.model.copy()
+        mind.unread = all_prompts()
+    return True
+
+# Gets the path of a model, loads and remembers it, forgets what another one had read.
+# Needed when somebody chooses their model; it reads its instructions afterwards.
+manual fn choose_model(mind: &mut Mind, path: &str) raises Problem:
+    mind.model = check model_in(path)
+    mind.path = path.copy()
+    mind.unread = all_prompts()
+    mut options: Options = check load_options()
+    if options.model is None or options.model != path:
+        for prompt in &mind.unread:
+            check forget_readings(&prompt)
+    options.model = path.copy()
+    check save_options(&options)
+
+# Gets the path of a file or a folder, gives the model it holds.
+# Needed to say why a model does not suit.
+priv manual fn model_in(path: &str) -> Model raises Problem:
+    if not fs.exists(path):
+        raise Problem(message=f"The model “{path}” does not exist, or no longer does.")
+    try:
+        return check llm.load(path, context=VIEW)
+    except LlmError as e:
+        raise Problem(message=f"This model is not suitable: {e.reason}. Paul reads Mistral, Llama and Qwen models in GGUF format.")
+    except IoError as e:
+        raise Problem(message=f"This model cannot be read: {e.reason}.")

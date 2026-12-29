@@ -1,0 +1,66 @@
+from ai.llm import Model
+from answering.ask import Ask
+from answering.dividing_answers import answer_again, answer_new
+from answering.dividing_several import divide_all
+from answering.helping import about_paul, small_talk
+from answering.reply import Reply
+from answering.writing import choice
+from common.problem import Problem
+from dividing.concept import Concept
+from dividing.places import place_of, place_text
+from dividing.tree import principle_at, under
+from storing.concepts_file import open_concept
+from thinking.aim import Aim
+from thinking.dividing import answer_with
+from thinking.naming import concept_name, place_named
+from thinking.prompt import request_prompt
+from thinking.sorting import sort_text
+
+# Gets a message that no word made obvious and the places it names, answers it.
+# Needed because only the model can tell a new concept from a question.
+manual fn answer_words(ask: &Ask, places: &vector[vector[size]], model: &Model) -> Reply raises Problem:
+    const aims: vector[Aim] = [Aim.Concept, Aim.Divide, Aim.Again, Aim.Question, Aim.Help, Aim.Other]
+    const aim: Aim = aims[check sort_text(model, &request_prompt(), &ask.value)]
+    if aim == Aim.Help:
+        return about_paul()
+    if aim == Aim.Other:
+        return small_talk()
+    if aim == Aim.Concept or ask.concept == "":
+        return check answer_new(&concept_name(&ask.value), model)
+    const concept: Concept = check open_concept(&ask.concept)
+    const place: Optional[vector[size]] = meant_place(&concept, ask, places)
+    if aim == Aim.Divide:
+        return check divide_all(&ask.concept, &(places.copy() if place is None else [place.copy()]), model)
+    const shown: Optional[vector[size]] = place_of(&ask.place)
+    mut about: vector[size] = place.copy() if place is not None else shown if shown is not None else []
+    if aim == Aim.Again:
+        about = divided_place(&concept, &about) if place is not None else about
+        return check answer_again(&ask.concept, &about, False, model)
+    return check discuss(&concept, &about, &ask.value, model)
+
+# Gets a concept, a message and the places it numbers, gives the place it is about, or none if it names nothing.
+# Needed because people say “the second one” as well as “trust”.
+priv manual fn meant_place(concept: &Concept, ask: &Ask, places: &vector[vector[size]]) -> Optional[vector[size]]:
+    for place in places:
+        if principle_at(&concept.principles, place) is not None:
+            return place.copy()
+    return place_named(&concept.principles, &ask.value)
+
+# Gets a concept, a place and what somebody says about it, gives Paul's opinion and what can be done.
+# Needed because a disagreement should change something.
+priv manual fn discuss(concept: &Concept, place: &vector[size], words: &str, model: &Model) -> Reply raises Problem:
+    const where: str = place_text(place)
+    const divided: str = place_text(&divided_place(concept, place))
+    mut reply: Reply = Reply(title="", concept=concept.concept.copy(), place=divided.copy())
+    reply.note = check answer_with(model, concept, place, words)
+    if len(place) > 0:
+        reply.choices.push(choice("remove", f"Remove {where}", f"Remove {where}", &concept.concept, &where))
+    reply.choices.push(choice("again", "Try another division", "Try another division", &concept.concept, &divided))
+    return reply
+
+# Gets a concept and a place, gives the place of the division it belongs to: its own, or the one it comes from.
+# Needed because who refuses a principle that was not divided wants others in its place.
+priv manual fn divided_place(concept: &Concept, place: &vector[size]) -> vector[size]:
+    if len(place) == 0 or len(under(concept, place)) > 0:
+        return place.copy()
+    return place[:len(place) - 1]

@@ -1,0 +1,23 @@
+import fs
+from common.files import load, save
+from common.problem import Problem
+from storing.places import home_file
+
+# What the person chose once and for all: the file of the local model
+# and whether the page is black.
+manual struct Options:
+    model: Optional[str] = None
+    night: bool = False
+
+# Gives the options saved, or empty ones.
+# Needed to find the model again next time.
+manual fn load_options() -> Options raises Problem:
+    const path: str = check home_file("options.json")
+    if not fs.exists(&path):
+        return Options()
+    return check load[Options](&path)
+
+# Gets the options, saves them.
+# Needed after each choice.
+manual fn save_options(options: &Options) raises Problem:
+    check save(&check home_file("options.json"), options)

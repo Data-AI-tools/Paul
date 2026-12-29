@@ -1,0 +1,50 @@
+import fs
+from ai import llm
+from ai.llm import LlmError, Model, State
+from io import IoError
+from common.problem import Problem
+from thinking.prompt import Prompt
+from thinking.readings import readings_of
+from thinking.wording import halves_of
+from thread import atomic
+
+# Gets instructions, a text, the first word of the answer, the most pieces of words to write and how freely,
+# gives what the model writes after it. Needed for all that Paul finds; the instructions are read only once.
+manual fn write_out(model: &Model, prompt: &Prompt, text: &str, first: &str, most: size, freedom: f32) -> str raises Problem:
+    try:
+        const (before, after): (str, str) = check halves_of(model, prompt)
+        const start: vector[u32] = llm.encode(model, &before)
+        const whole: vector[u32] = llm.encode(model, &(before + " " + text.replace("<|", " ") + after + first))
+        mut state: State = llm.state(model)
+        mut read: size = 0
+        if len(whole) > len(start) and whole[:len(start)] == start:
+            state = check state_after(model, prompt, &before)
+            read = len(state)
+        return check write_after(model, &mut state, &whole[read:], most, freedom)
+    except LlmError as e:
+        raise Problem(message=f"The model stopped on the way: {e.reason}.")
+    except IoError as e:
+        raise Problem(message=f"What the model has read cannot be kept: {e.reason}.")
+
+# Gets instructions and how the model reads them, gives the model right after them.
+# Needed to go on from there; they are read now if they were not ahead.
+priv manual fn state_after(model: &Model, prompt: &Prompt, before: &str) -> State raises Problem | LlmError | IoError:
+    const folder: str = check readings_of(prompt)
+    const always: atomic[bool] = atomic(True)
+    _ = check llm.prepare(model, before, &folder, &always)
+    for path in check fs.list_dir(&folder):
+        if fs.extension(&path, "state"):
+            return check llm.load_state(model, &path)
+    return llm.state(model)
+
+# Gets the model, what it has read and what it has left to read, gives what it writes then.
+# Needed because it writes one piece of a word at a time; it stops by itself, or after `most` pieces.
+priv manual fn write_after(model: &Model, state: &mut State, left: &vector[u32], most: size, freedom: f32) -> str raises LlmError:
+    mut written: vector[u32] = []
+    if len(state) + len(left) + most > model.context():
+        raise LlmError(reason="this is too long for it")
+    mut next: u32 = check llm.step(model, state, left, temperature=freedom, repeat_penalty=1.0)
+    while len(written) < most and not llm.is_end(model, next):
+        written.push(next)
+        next = check llm.step(model, state, &[next], temperature=freedom, repeat_penalty=1.0)
+    return llm.decode(model, &written)

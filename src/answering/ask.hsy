@@ -1,0 +1,12 @@
+# What the page asks: what to do, the concept it is about, where in it, such as “2.1”, and the words typed.
+manual struct Ask:
+    action: str
+    concept: str
+    place: str
+    value: str
+
+# Something the person can click next: its words, the question it stands for and what it asks.
+manual struct Choice:
+    label: str
+    question: str
+    ask: Ask

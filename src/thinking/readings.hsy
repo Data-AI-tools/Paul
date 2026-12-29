@@ -1,0 +1,41 @@
+import fs
+from io import IoError
+from common.files import need_folder
+from common.problem import Problem
+from storing.places import home_file
+from thinking.prompt import Prompt
+
+# Gets a way of sorting, gives the folder that keeps the model having read its rules.
+# Needed because reading them is slow; what was read of older rules is removed.
+manual fn readings_of(prompt: &Prompt) -> str raises Problem:
+    const folder: str = fs.join(&check readings_folder(), f"{prompt.name}-{mark_of(&prompt.rules)}")
+    if not fs.exists(&folder):
+        check forget_readings(prompt)
+        check need_folder(&folder)
+    return folder
+
+# Gets a way of sorting, removes what a model has read of its rules, and nothing else.
+# Needed when the model or its rules change, since these files are big and no longer of use.
+manual fn forget_readings(prompt: &Prompt) raises Problem:
+    const folder: str = check readings_folder()
+    try:
+        for path in check fs.list_dir(&folder):
+            if fs.name(&path).starts_with(&(prompt.name + "-")):
+                check fs.remove(&path, recursive=True)
+    except IoError as e:
+        raise Problem(message=f"Cannot empty “{folder}”: {e.reason}.")
+
+# Gives the folder where what a model has read is kept, after creating it.
+# Needed before reading or writing there.
+priv manual fn readings_folder() -> str raises Problem:
+    const folder: str = check home_file("model")
+    check need_folder(&folder)
+    return folder
+
+# Gets a text, gives a number that changes with it.
+# Needed so that new rules never use what was read for the old ones.
+priv manual fn mark_of(text: &str) -> u64:
+    mut mark: u64 = 7
+    for b in text.bytes():
+        mark = (mark * 31 + u64(b)) % 1000000007
+    return mark

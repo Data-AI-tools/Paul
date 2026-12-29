@@ -1,0 +1,28 @@
+import args
+import os
+from io import print, stderr
+from common.problem import Problem
+from serving.opening_page import run_page
+
+# Paul: take a concept apart, down to its first principles.
+manual struct Settings:
+    # The port of the page
+    port: i64 = 4646
+    # Does not open the browser
+    no_browser: bool = False
+
+# Opens Paul, and ends with an error code when his page could not be opened.
+# Needed as the way in; everything is released before the program stops.
+managed fn main():
+    if not opened(args.from_command_line[Settings]()):
+        os.exit(1)
+
+# Gets the settings, opens the page and tells if it went well.
+# Needed so that a problem is told in one sentence.
+managed fn opened(settings: Settings) -> bool:
+    try:
+        run_page(settings.port, settings.no_browser)
+    except Problem as e:
+        print(e.message, to=stderr)
+        return False
+    return True

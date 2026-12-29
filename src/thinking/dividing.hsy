@@ -1,0 +1,56 @@
+from ai.llm import Model
+from common.problem import Problem
+from dividing.concept import Concept
+from dividing.context import name_at, said_before
+from dividing.telling import to_answer, to_divide
+from dividing.reading import Division, division_in
+from thinking.prompt import answer_prompt, bedrock_prompt, division_prompt
+from thinking.sorting import sort_text
+from thinking.wording import on_one_line
+from thinking.writing_out import write_out
+
+# The most pieces of words that a division takes, and an answer.
+comptime MOST: size = 260
+comptime SHORT: size = 110
+# How freely the model writes the first time, and when its division was refused.
+comptime CALM: f32 = 0.3
+comptime FREE: f32 = 0.7
+# The fewest principles worth showing.
+comptime FEWEST: size = 2
+
+# Gets a concept, a place in it and the names refused, gives what the thing there rests on.
+# Needed for each division; a second try, freer, is made when the first is not usable.
+manual fn divide_with(model: &Model, concept: &Concept, place: &vector[size], refused: &vector[str]) -> Division raises Problem:
+    const text: str = to_divide(concept, place, refused)
+    mut said: vector[str] = said_before(concept, place)
+    said.extend(refused.copy())
+    said.push(name_at(concept, place))
+    said.push(concept.concept.copy())
+    mut division: Division = Division(principles=[], opinion="")
+    for freedom in [CALM if len(refused) == 0 else FREE, FREE]:
+        const more: Division = division_in(&check write_out(model, &division_prompt(), &text, "1.", MOST, freedom), &said)
+        for one in &more.principles:
+            said.push(one.name.copy())
+            division.principles.push(one.copy())
+        division.opinion = more.opinion.copy()
+        if len(division.principles) >= FEWEST:
+            check mark_first(model, &mut division)
+            return division
+    raise Problem(message=f"I couldn't divide “{name_at(concept, place)}” in a way worth showing you. Try again, or say it more precisely.")
+
+# Gets a division, marks its principles that nothing simpler explains.
+# Needed to know where to stop; the model judges them one at a time, which it does better than while writing.
+priv manual fn mark_first(model: &Model, division: &mut Division) raises Problem:
+    for i in range(len(division.principles)):
+        const text: str = f"{division.principles[i].name}: {division.principles[i].statement}"
+        division.principles[i].first_principle = check sort_text(model, &bedrock_prompt(), &text) == 1
+
+# Gets a concept, a place in it and what somebody says about it, gives Paul's answer.
+# Needed because people doubt, ask and disagree.
+manual fn answer_with(model: &Model, concept: &Concept, place: &vector[size], words: &str) -> str raises Problem:
+    const text: str = to_answer(concept, place, &on_one_line(words))
+    const written: str = check write_out(model, &answer_prompt(), &text, "You:", SHORT, CALM)
+    const line: str = " ".join(&written.replace(" — ", ", ").replace("—", ", ").split())
+    if line == "":
+        raise Problem(message="I have nothing clever to say about that. Ask me another way?")
+    return line

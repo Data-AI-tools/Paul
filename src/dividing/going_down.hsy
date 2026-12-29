@@ -1,0 +1,27 @@
+from dividing.concept import Concept, Principle
+from dividing.tree import under
+
+# Gets a concept, gives the place of the first principle left to divide, the least deep first.
+# Needed for “go deeper” without a number, and to know when nothing is left.
+manual fn next_place(concept: &Concept) -> Optional[vector[size]]:
+    mut waiting: vector[vector[size]] = [[]]
+    mut at: size = 0
+    while at < len(waiting):
+        const above: vector[size] = waiting[at].copy()
+        const found: vector[Principle] = under(concept, &above)
+        for i in range(len(found)):
+            mut place: vector[size] = above.copy()
+            place.push(i)
+            if len(found[i].sub_principles) == 0 and not found[i].first_principle:
+                return place
+            waiting.push(place)
+        at += 1
+    return None
+
+# Gets principles, tells if one of them was itself divided.
+# Needed because replacing them would lose more than one step.
+manual fn go_deeper(principles: &vector[Principle]) -> bool:
+    for one in principles:
+        if len(one.sub_principles) > 0:
+            return True
+    return False

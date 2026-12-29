@@ -1,0 +1,39 @@
+from answering.ask import Ask
+from answering.browsing import answer_browse
+from answering.concept_answers import answer_export, answer_forget, answer_import, answer_remove
+from answering.message_answer import place_in
+from answering.option_answers import answer_night, answer_options
+from answering.reply import Reply
+from answering.showing import show_whole
+from answering.writing import reply_with
+from common.problem import Problem
+from storing.concepts_file import open_concept
+
+# Gets what the page asks and the model is not needed for, gives the answer, whatever happens.
+# Needed so that a problem is told like any other answer.
+manual fn reply_to(ask: &Ask) -> Reply:
+    try:
+        if ask.action == "options":
+            return check answer_options()
+        if ask.action == "browse":
+            return check answer_browse(ask)
+        if ask.action == "night":
+            return check answer_night(ask)
+        return check reply_on_concepts(ask)
+    except Problem as e:
+        return reply_with(e.message.copy())
+
+# Gets a request about a concept already found, gives the answer.
+# Needed to keep each subject apart.
+priv manual fn reply_on_concepts(ask: &Ask) -> Reply raises Problem:
+    if ask.action == "open":
+        return show_whole(&check open_concept(&ask.concept))
+    if ask.action == "export":
+        return check answer_export(&ask.concept)
+    if ask.action == "import":
+        return check answer_import(&ask.value)
+    if ask.action == "forget" or ask.action == "forget_it":
+        return check answer_forget(&ask.concept, ask.action == "forget_it")
+    if ask.action == "remove" and ask.place != "":
+        return check answer_remove(&ask.concept, &[place_in(ask)])
+    return reply_with("Fine, nothing changes.")

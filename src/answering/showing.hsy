@@ -1,0 +1,70 @@
+from answering.ask import Ask, Choice
+from answering.reply import Reply, Row
+from answering.writing import choice, reply_with
+from dividing.concept import Concept, Principle
+from dividing.context import name_at
+from dividing.going_down import next_place
+from dividing.places import place_text
+from dividing.tree import under
+
+# Gets principles, the place above them, how far back they are set and a concept's name, gives their lines.
+# Needed to show a division; with `whole`, everything under them follows.
+priv manual fn lines_of(principles: &vector[Principle], above: &vector[size], level: i64, name: &str, whole: bool) -> vector[Row]:
+    mut rows: vector[Row] = []
+    for i in range(len(principles)):
+        mut place: vector[size] = above.copy()
+        place.push(i)
+        rows.push(line_of(&principles[i], &place_text(&place), level, name))
+        if whole:
+            rows.extend(lines_of(&principles[i].sub_principles, &place, level + 1, name, True))
+    return rows
+
+# Gets a principle, its place, how far back it is set and a concept's name, gives its line.
+# Needed so that the next division is one click away, where there is one.
+priv manual fn line_of(one: &Principle, place: &str, level: i64, name: &str) -> Row:
+    mut row: Row = Row(name=f"{place}. {one.name}", text=one.statement.copy(), level=level)
+    if one.first_principle:
+        row.mark = "First principle"
+    elif len(one.sub_principles) == 0:
+        row.choices.push(choice("divide", "Divide", f"Divide {place}, {one.name}", name, place))
+    return row
+
+# Gets a concept, gives it whole, with everything found so far.
+# Needed when somebody opens it.
+manual fn show_whole(concept: &Concept) -> Reply:
+    const name: str = concept.concept.copy()
+    mut reply: Reply = Reply(title=f"“{name}”, taken apart", concept=name.copy())
+    reply.rows = lines_of(&concept.principles, &[], 0, &name, True)
+    if len(concept.principles) == 0:
+        reply.note = "Nothing under it yet."
+        reply.choices.push(choice("divide", "Divide it", f"Divide “{name}”", &name, ""))
+    else:
+        reply.note = "Nothing left to divide. That's the bottom, as far as I can tell." if next_place(concept) is None else "Give me a number and I'll go deeper there."
+        reply.choices.push(choice("export", "Export as JSON", f"Export “{name}” as JSON", &name, ""))
+    reply.choices.push(choice("forget", "Delete it", f"Delete “{name}”", &name, ""))
+    return reply
+
+# Gets a concept, a place and a remark, shows what is right under it.
+# Needed because one level at a time is enough to read.
+manual fn show_under(concept: &Concept, place: &vector[size], owned remark: str) -> Reply:
+    const found: vector[Principle] = under(concept, place)
+    const name: str = concept.concept.copy()
+    const where: str = place_text(place)
+    const about: str = name_at(concept, place)
+    const count: str = "1 principle" if len(found) == 1 else f"{len(found)} principles"
+    mut reply: Reply = Reply(title=f"“{about}” {"comes down to" if about.ends_with("?") else "rests on"} {count}", note=remark, concept=name.copy(), place=where.copy())
+    reply.rows = lines_of(&found, place, 0, &name, False)
+    reply.choices.push(choice("again", "Try another division", "Try another division", &name, &where))
+    if len(place) > 0:
+        reply.choices.push(choice("open", "See the whole", f"Show me the whole of “{name}”", &name, ""))
+    reply.choices.push(choice("export", "Export as JSON", f"Export “{name}” as JSON", &name, ""))
+    return reply
+
+# Gets a question, its remark, an action, the words that agree to it, a concept and a place, asks for a yes.
+# Needed before anything is lost; a yes can be clicked or typed.
+manual fn ask_first(owned title: str, owned note: str, action: &str, yes: &str, name: &str, place: &str) -> Reply:
+    mut reply: Reply = Reply(title=title, note=note, concept=name.copy(), place=place.copy())
+    reply.choices.push(choice(action, yes.copy(), yes.copy(), name, place))
+    reply.choices.push(choice("keep", "No", "No", name, place))
+    reply.following = Ask(action="confirm", concept=name.copy(), place=place.copy(), value=action.copy())
+    return reply

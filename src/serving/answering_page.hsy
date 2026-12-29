@@ -1,0 +1,71 @@
+import http
+import json
+from http import Request, Status
+from io import File, IoError
+from json import JsonError
+from answering.ask import Ask
+from answering.home_answer import home_content
+from answering.mind_routing import needs_mind, reply_with_mind
+from answering.reply import Reply
+from answering.routing import reply_to
+from common.problem import Problem
+from serving.office import Office
+from serving.sending import send
+
+# Gets a request, tells if a tab says that it is open.
+# Needed because its connection is kept as long as the tab.
+manual fn is_tab(request: &Request) -> bool:
+    return request.verb == "POST" and request.path == "/stay" and http.is_local(request) and "x-paul" in request.headers
+
+# Gets a request, sends the page, an answer, or a refusal.
+# Needed for everything the browser asks; another website cannot pass for Paul's page.
+manual fn answer_page(conn: &File, request: &Request, office: &Office) raises IoError:
+    const asked: str = f"{request.verb} {request.path}"
+    if not http.is_local(request):
+        check send(conn, Status.Forbidden, "text/plain", "Refused.")
+    elif asked == "GET /":
+        check send(conn, Status.Ok, "text/html", &embed("page.html"))
+    elif "x-paul" not in request.headers:
+        check send(conn, Status.Forbidden, "text/plain", "Refused.")
+    elif asked == "POST /ask":
+        check send_reply(conn, request, office)
+    elif asked == "POST /home":
+        check send_home(conn, office)
+    else:
+        check send(conn, Status.NotFound, "text/plain", "Nothing here.")
+
+# Gets a request that asks something, sends the answer.
+# Needed by the page for each message and each button.
+priv manual fn send_reply(conn: &File, request: &Request, office: &Office) raises IoError:
+    mut text: str = ""
+    try:
+        const ask: Ask = check json.parse[Ask](&str.from_any_bytes(&request.body))
+        text = json.to_text(&answer_in_turn(&ask, office))
+    except JsonError as e:
+        check send(conn, Status.BadRequest, "text/plain", &e.reason)
+        return
+    check send(conn, Status.Ok, "application/json", &text)
+
+# Gets what the page asks, gives the answer once its turn has come.
+# Needed one at a time, as answers may change the saved files; only what needs the model waits for it.
+priv manual fn answer_in_turn(ask: &Ask, office: &Office) -> Reply:
+    if needs_mind(ask):
+        with office.mind as mind:
+            with office.files as _files:
+                const reply: Reply = reply_with_mind(ask, mind)
+                office.preparing.store(len(mind.unread) > 0)
+                return reply
+    with office.files as _files:
+        return reply_to(ask)
+
+# Sends what the left band shows.
+# Needed when the page opens and after each change.
+priv manual fn send_home(conn: &File, office: &Office) raises IoError:
+    mut text: str = ""
+    try:
+        with office.files as _files:
+            text = json.to_text(&check home_content(office.preparing.load()))
+    except Problem as e:
+        check send(conn, Status.ServerError, "text/plain", &e.message)
+        return
+    check send(conn, Status.Ok, "application/json", &text)

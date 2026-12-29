@@ -1,0 +1,58 @@
+from dividing.places import place_of, words_of
+
+# The words that say nothing more than “go there”, around a number.
+comptime AROUND: str = " and go on in into under the number principle principles one ones please let's lets us now then it to with yes ok i want would like you can could this that also way division try "
+# The words that ask to divide, to take away and to cut otherwise.
+comptime DIVIDING: str = " divide split subdivide deeper further dig break down open cut "
+comptime REMOVING: str = " remove delete drop erase discard "
+comptime OTHERWISE: str = " again redo another other different differently otherwise new retry "
+
+# What a message plainly orders, and the places it names.
+manual enum Order:
+    Divide(places: vector[vector[size]])
+    Remove(places: vector[vector[size]])
+    Again(places: vector[vector[size]])
+    Unclear(places: vector[vector[size]])
+
+# Gets a message, gives what it orders when its words leave no doubt.
+# Needed to answer “2.1” or “remove 3” at once; anything else is for the model.
+manual fn order_in(text: &str) -> Order:
+    mut places: vector[vector[size]] = []
+    mut asked: str = ""
+    mut plain: bool = True
+    for word in words_of(text):
+        const place: Optional[vector[size]] = place_of(&word)
+        const kind: str = kind_of(&word)
+        if place is not None:
+            places.push(place)
+        elif kind == "other":
+            plain = False
+        elif asked == "" or asked == "divide":
+            asked = kind if kind != "" else asked.copy()
+    if plain and asked == "remove" and len(places) > 0:
+        return Order.Remove(places)
+    if plain and asked == "again":
+        return Order.Again(places)
+    if plain and (asked == "divide" or (asked == "" and len(places) > 0)):
+        return Order.Divide(places)
+    return Order.Unclear(places)
+
+# Gets a word, gives what it asks for: nothing for a filler, “other” when it is about something else.
+# Needed to be sure that every word is understood.
+priv manual fn kind_of(word: &str) -> str:
+    const framed: str = f" {word} "
+    if framed in REMOVING:
+        return "remove"
+    if framed in OTHERWISE:
+        return "again"
+    if framed in DIVIDING:
+        return "divide"
+    return "" if framed in AROUND else "other"
+
+# Gets a message, tells if it asks for the JSON file.
+# Needed to answer at once, without the model.
+manual fn wants_export(text: &str) -> bool:
+    const words: vector[str] = words_of(text)
+    if len(words) > 8 or len(words) == 0:
+        return False
+    return words[0] == "export" or words[0] == "download" or "json" in words or ("export" in words and ("can" in words or "please" in words))

@@ -1,0 +1,70 @@
+from ai.llm import Model
+from answering.reply import Reply
+from answering.showing import ask_first, show_under, show_whole
+from common.problem import Problem
+from dividing.concept import Concept, Principle
+from dividing.context import name_at
+from dividing.going_down import go_deeper
+from dividing.places import place_text
+from dividing.reading import Division
+from dividing.tree import principle_at, put_under, under
+from storing.concepts_file import concept_position, load_concepts, open_concept, put_concept
+from thinking.dividing import divide_with
+
+# How deep Paul goes before he says that it is enough.
+comptime DEEPEST: size = 6
+
+# Gets the name of a concept, divides it for the first time, or shows it if it is already there.
+# Needed when somebody gives a concept.
+manual fn answer_new(name: &str, model: &Model) -> Reply raises Problem:
+    const concepts: vector[Concept] = check load_concepts()
+    const at: Optional[size] = concept_position(&concepts, name)
+    if at is not None:
+        mut known: Reply = show_whole(&concepts[at])
+        known.title = f"We already took “{concepts[at].concept}” apart"
+        return known
+    if name == "":
+        raise Problem(message="Give me something to take apart: a word is enough.")
+    return check divide_there(&Concept(concept=name.copy()), &[], &[], model)
+
+# Gets a concept's name, a place and if they insist, divides what is there, or says why it is not worth it.
+# Needed for each step down; what is already divided is only shown.
+manual fn answer_divide(name: &str, place: &vector[size], sure: bool, model: &Model) -> Reply raises Problem:
+    const concept: Concept = check concept_with(name, place)
+    if len(under(&concept, place)) > 0:
+        return show_under(&concept, place, "I did that one already. Not convinced? Say so, and I'll cut it another way.")
+    if len(place) >= DEEPEST:
+        raise Problem(message=f"We are {DEEPEST} levels down. Any deeper and I'd be making things up.")
+    const here: Optional[Principle] = principle_at(&concept.principles, place)
+    if here is not None and here.first_principle and not sure:
+        return ask_first(f"“{here.name}” already looks like a first principle to me.", "I can push further, but honestly, I might just be rewording it.", "insist", "Divide it anyway", name, &place_text(place))
+    return check divide_there(&concept, place, &[], model)
+
+# Gets a concept's name, a place and if they are sure, divides what is there in another way.
+# Needed when the first division does not convince; nothing is replaced before there is something better.
+manual fn answer_again(name: &str, place: &vector[size], sure: bool, model: &Model) -> Reply raises Problem:
+    const concept: Concept = check concept_with(name, place)
+    const before: vector[Principle] = under(&concept, place)
+    if go_deeper(&before) and not sure:
+        return ask_first(f"Start “{name_at(&concept, place)}” over?", "Everything we found under it goes away.", "start_over", "Yes, start over", name, &place_text(place))
+    mut refused: vector[str] = []
+    for one in &before:
+        refused.push(one.name.copy())
+    return check divide_there(&concept, place, &refused, model)
+
+# Gets a concept's name and a place, gives the concept once sure that the place is in it.
+# Needed because a number typed may point to nothing.
+manual fn concept_with(name: &str, place: &vector[size]) -> Concept raises Problem:
+    const concept: Concept = check open_concept(name)
+    if len(place) > 0 and principle_at(&concept.principles, place) is None:
+        raise Problem(message=f"There is no {place_text(place)} in “{concept.concept}”.")
+    return concept
+
+# Gets a concept, a place and the names refused, has the model divide what is there, saves and shows it.
+# Needed by every way of dividing.
+priv manual fn divide_there(concept: &Concept, place: &vector[size], refused: &vector[str], model: &Model) -> Reply raises Problem:
+    const division: Division = check divide_with(model, concept, place, refused)
+    mut divided: Concept = concept.copy()
+    put_under(&mut divided.principles, place, division.principles.copy())
+    check put_concept(&divided)
+    return show_under(&divided, place, division.opinion.copy())

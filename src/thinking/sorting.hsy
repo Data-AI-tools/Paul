@@ -1,0 +1,34 @@
+from ai import llm
+from ai.llm import LlmError, Model
+from io import IoError
+from common.problem import Problem
+from thinking.prompt import Prompt
+from thinking.readings import readings_of
+from thinking.wording import completes, halves_of, on_one_line
+from thread import atomic
+
+# Gets a way of sorting and a text, gives the position of the word that suits the text.
+# Needed because a small model sorts well when it only has to choose; its rules are read only once.
+manual fn sort_text(model: &Model, prompt: &Prompt, text: &str) -> size raises Problem:
+    const space: str = " " if completes(model, prompt) else ""
+    mut words: vector[str] = []
+    for word in &prompt.words:
+        words.push(space + word)
+    try:
+        const (before, after): (str, str) = check halves_of(model, prompt)
+        return check llm.choose(model, &(on_one_line(text) + after), &words, start=&before, cache=&check readings_of(prompt))
+    except LlmError as e:
+        raise Problem(message=f"The model could not read your sentence: {e.reason}.")
+    except IoError as e:
+        raise Problem(message=f"What the model has read cannot be kept: {e.reason}.")
+
+# Gets instructions, makes the model read them, tells if it finished before `go_on` ended.
+# Needed so that nobody waits for it at the first message.
+manual fn read_ahead(model: &Model, prompt: &Prompt, go_on: &atomic[bool]) -> bool raises Problem:
+    try:
+        const (before, _after): (str, str) = check halves_of(model, prompt)
+        return check llm.prepare(model, &before, &check readings_of(prompt), go_on)
+    except LlmError as e:
+        raise Problem(message=f"This model is not suitable: {e.reason}.")
+    except IoError as e:
+        raise Problem(message=f"What the model has read cannot be kept: {e.reason}.")

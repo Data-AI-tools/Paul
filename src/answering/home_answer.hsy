@@ -1,0 +1,21 @@
+from common.problem import Problem
+from dividing.concept import Concept
+from storing.concepts_file import load_concepts
+from storing.options_file import Options, load_options
+
+# What the page shows around the conversation: the concepts, whether it is black,
+# whether a model is chosen and whether it is getting ready.
+manual struct Home:
+    concepts: vector[str]
+    night: bool
+    model: bool
+    preparing: bool
+
+# Gets whether the model is getting ready, adds the names of the concepts.
+# Needed each time the page opens or something is added.
+manual fn home_content(preparing: bool) -> Home raises Problem:
+    mut names: vector[str] = []
+    for concept in check load_concepts():
+        names.push(concept.concept.copy())
+    const options: Options = check load_options()
+    return Home(concepts=names, night=options.night, model=options.model is not None, preparing=preparing)

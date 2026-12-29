@@ -1,0 +1,70 @@
+import http
+import net
+import os
+from http import Request
+from io import File, IoError
+from net import Listener
+from common.problem import Problem
+from serving.answering_page import answer_page, is_tab
+from serving.office import Office
+from serving.preparing import prepare
+from serving.tabs import arrive, check_tabs, is_over, no_tabs
+from thinking.preparing import is_model_chosen
+from thinking.waking import asleep
+from thread import atomic, mutex, scope
+
+# How many requests can be waited for at once; browsers open connections in advance.
+comptime READERS: size = 6
+# How long a silent connection is kept, in seconds.
+comptime PATIENCE: f64 = 1.0
+# The most bytes accepted at once, enough for large files.
+comptime MOST: size = 268435456
+
+# Gets a port, gives what listens there, on this computer only unless PAUL_LISTEN says otherwise.
+# Needed before opening the page.
+manual fn listen_on(port: i32) -> Listener raises Problem:
+    const given: Optional[str] = os.env("PAUL_LISTEN")
+    const host: str = given if given is not None else "127.0.0.1"
+    try:
+        return check net.listen(&host, port, timeout=PATIENCE)
+    except IoError as e:
+        raise Problem(message=f"Port {port} is not free ({e.reason}). Give another one with --port, for example --port {port + 1}.")
+
+# Gets what listens, answers the page until its last tab is closed.
+# Needed as long as the page is open.
+manual fn serve(listener: &Listener):
+    const office: Office = Office(door=mutex(0), mind=mutex(asleep()), files=mutex(0), tabs=mutex(no_tabs()), visited=atomic(False), preparing=atomic(is_model_chosen()), open=atomic(True))
+    with scope() as s:
+        s.spawn(prepare, &office)
+        for _ in range(READERS):
+            s.spawn(wait_and_answer, listener, &office)
+
+# Waits for requests and answers them one after the other.
+# Needed in several copies, so that a silent connection blocks nobody.
+priv manual fn wait_and_answer(listener: &Listener, office: &Office):
+    while office.open.load():
+        try:
+            const conn: Optional[File] = check next_visitor(listener, office)
+            if conn is not None:
+                const request: Optional[Request] = check http.receive(&conn, limit=MOST)
+                if request is not None and is_tab(&request):
+                    with office.tabs as tabs:
+                        check arrive(tabs, conn)
+                    office.visited.store(True)
+                elif request is not None:
+                    check answer_page(&conn, &request, office)
+        except IoError as _e:
+            pass
+
+# Gives the next connection, none once Paul is closed.
+# Needed because two threads waiting for the same visitor would leave one waiting forever.
+priv manual fn next_visitor(listener: &Listener, office: &Office) -> Optional[File] raises IoError:
+    with office.door as door:
+        door += 1
+        with office.tabs as tabs:
+            check_tabs(tabs, office.preparing.load())
+            if is_over(tabs):
+                office.open.store(False)
+        if not office.open.load():
+            return None
+        return check net.accept(listener)
