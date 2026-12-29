@@ -1,4 +1,3 @@
-from ai.llm import Model
 from answering.ask import Ask
 from answering.dividing_answers import answer_again, answer_new
 from answering.dividing_several import divide_all
@@ -11,6 +10,7 @@ from dividing.places import place_of, place_text
 from dividing.tree import principle_at, under
 from storing.concepts_file import open_concept
 from thinking.aim import Aim
+from thinking.brain import Brain
 from thinking.dividing import answer_with
 from thinking.naming import concept_name, place_named
 from thinking.prompt import request_prompt
@@ -18,7 +18,7 @@ from thinking.sorting import sort_text
 
 # Gets a message that no word made obvious and the places it names, answers it.
 # Needed because only the model can tell a new concept from a question.
-manual fn answer_words(ask: &Ask, places: &vector[vector[size]], model: &Model) -> Reply raises Problem:
+manual fn answer_words(ask: &Ask, places: &vector[vector[size]], model: &Brain) -> Reply raises Problem:
     const aims: vector[Aim] = [Aim.Concept, Aim.Divide, Aim.Again, Aim.Question, Aim.Help, Aim.Other]
     const aim: Aim = aims[check sort_text(model, &request_prompt(), &ask.value)]
     if aim == Aim.Help:
@@ -48,7 +48,7 @@ priv manual fn meant_place(concept: &Concept, ask: &Ask, places: &vector[vector[
 
 # Gets a concept, a place and what somebody says about it, gives Paul's opinion and what can be done.
 # Needed because a disagreement should change something.
-priv manual fn discuss(concept: &Concept, place: &vector[size], words: &str, model: &Model) -> Reply raises Problem:
+priv manual fn discuss(concept: &Concept, place: &vector[size], words: &str, model: &Brain) -> Reply raises Problem:
     const where: str = place_text(place)
     const divided: str = place_text(&divided_place(concept, place))
     mut reply: Reply = Reply(title="", concept=concept.concept.copy(), place=divided.copy())

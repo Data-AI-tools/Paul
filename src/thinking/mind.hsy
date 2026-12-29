@@ -1,9 +1,9 @@
-from ai.llm import Model
+from thinking.brain import Brain
 from thinking.prompt import Prompt
 
-# The model once loaded, the file it comes from, and the instructions it has yet to read ahead;
-# none until one is chosen.
+# The model once loaded or found, the file or the address it comes from, and the instructions it has yet to read
+# ahead; none until one is chosen.
 manual struct Mind:
     path: str
-    model: Optional[Model]
+    model: Optional[Brain]
     unread: vector[Prompt] = []

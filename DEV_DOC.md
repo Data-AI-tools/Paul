@@ -10,6 +10,7 @@ The technical details of Paul. To install and use him, see the [README](README.m
 | --- | --- |
 | `PAUL_HOME` | Where Paul keeps everything, `~/.paul` by default |
 | `PAUL_LISTEN` | The address he listens on, `127.0.0.1` by default |
+| `PAUL_AI` | The address of a program that holds the model, such as `http://ai:4949`, instead of a model loaded by Paul; [Cephas](https://github.com/Data-AI-tools/Cephas) uses it |
 
 The page loads nothing from the internet and refuses requests from other sites.
 

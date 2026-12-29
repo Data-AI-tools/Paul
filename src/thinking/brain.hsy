@@ -1,0 +1,6 @@
+from ai.llm import Model
+
+# What thinks for Paul: the model loaded here, or else the address of the program that holds one.
+manual struct Brain:
+    here: Optional[Model] = None
+    there: str = ""

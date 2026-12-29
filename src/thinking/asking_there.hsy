@@ -1,0 +1,87 @@
+import io
+import json
+import net
+import url
+from io import File, IoError
+from json import JsonError
+from url import Url, UrlError
+from common.problem import Problem
+from thinking.errand import Errand, Finding
+from thinking.prompt import Prompt
+from time import sleep
+
+# How long the other program may take to answer, in seconds; reading long rules is slow.
+comptime PATIENCE: f64 = 600.0
+# How long to wait before asking again while its model is not there yet, in seconds.
+comptime PAUSE: f64 = 1.0
+
+# Gets an address, a way of sorting and a text, gives the position of the word that suits the text.
+# Needed when the model is held by another program.
+manual fn sort_there(address: &str, prompt: &Prompt, text: &str) -> size raises Problem:
+    const found: Finding = check ask_there(address, "sort", &errand_for(prompt, text))
+    check need_ready(&found)
+    if found.position >= len(prompt.words):
+        raise Problem(message=f"The program at {address} did not answer as expected.")
+    return found.position
+
+# Gets an address, instructions, a text, the first word of the answer, the most pieces of words to write and how freely,
+# gives what the model writes there. Needed because Paul has his model write, not only sort.
+manual fn write_there(address: &str, prompt: &Prompt, text: &str, first: &str, most: size, freedom: f32) -> str raises Problem:
+    mut errand: Errand = errand_for(prompt, text)
+    errand.first = first.copy()
+    errand.most = most
+    errand.freedom = freedom
+    const found: Finding = check ask_there(address, "write", &errand)
+    check need_ready(&found)
+    return found.written.copy()
+
+# Gets an address and instructions, has them read there, tells if it is done.
+# Needed so that nobody waits for it at the first message.
+manual fn read_there(address: &str, prompt: &Prompt) -> bool raises Problem:
+    const ready: bool = (check ask_there(address, "read", &errand_for(prompt, ""))).ready
+    if not ready:
+        sleep(PAUSE)
+    return ready
+
+# Gets instructions and a text, gives what the other program needs to know.
+# Needed for all that it is asked.
+priv manual fn errand_for(prompt: &Prompt, text: &str) -> Errand:
+    return Errand(owner="paul", name=prompt.name.copy(), rules=prompt.rules.copy(), words=prompt.words.copy(), short=prompt.short, text=text.copy())
+
+# Gets what came back, refuses it when the model was not there yet.
+# Needed because the model can still be downloading.
+priv manual fn need_ready(found: &Finding) raises Problem:
+    if not found.ready:
+        raise Problem(message="The model is still getting ready. Try again in a moment.")
+
+# Gets an address, what to do and all that it takes, gives what comes back.
+# Needed so that every problem is told in one sentence.
+priv manual fn ask_there(address: &str, task: &str, errand: &Errand) -> Finding raises Problem:
+    mut found: Finding = Finding(ready=False)
+    try:
+        found = check json.parse[Finding](&check exchange(address, task, &json.to_text(errand)))
+    except UrlError as _e:
+        raise Problem(message=f"The address of the model, {address}, is not complete. It looks like http://name:4949.")
+    except IoError as _e:
+        raise Problem(message=f"The program that holds the model, at {address}, is not answering.")
+    except JsonError as _e:
+        raise Problem(message=f"The program at {address} did not answer as expected.")
+    if found.problem != "":
+        raise Problem(message=found.problem.copy())
+    return found
+
+# Gets an address, what to do and a text, sends the text there, gives the text that comes back.
+# Needed without `http.post`, which would ask for OpenSSL on every computer that builds Paul.
+priv manual fn exchange(address: &str, task: &str, body: &str) -> str raises IoError | UrlError:
+    const place: Url = check url.parse(address)
+    const conn: File = check net.connect(&place.host, place.port if place.port is not None else 80, timeout=PATIENCE)
+    check io.sys_write(&conn, &f"POST /{task} HTTP/1.1\r\nHost: {place.host}\r\nConnection: close\r\nContent-Length: {byte_len(body)}\r\n\r\n{body}".bytes())
+    mut got: vector[u8] = []
+    mut more: bool = True
+    while more:
+        const piece: vector[u8] = check io.sys_read(&conn, 65536)
+        more = len(piece) > 0
+        got.extend(piece)
+    const whole: str = str.from_any_bytes(&got)
+    const start: Optional[size] = whole.find("\r\n\r\n")
+    return whole[start + 4:] if start is not None else ""
