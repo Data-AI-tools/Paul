@@ -4,6 +4,8 @@ from ai.llm import LlmError, Model
 from io import IoError
 from common.problem import Problem
 from storing.options_file import Options, load_options, save_options
+from storing.places import model_address
+from thinking.brain import Brain
 from thinking.mind import Mind
 from thinking.prompt import all_prompts
 from thinking.readings import forget_readings
@@ -24,7 +26,7 @@ manual fn wake(mind: &mut Mind) -> bool raises Problem:
         return False
     if mind.model is None or mind.path != options.model:
         mind.model = None
-        mind.model = check model_in(&options.model)
+        mind.model = check brain_in(&options.model)
         mind.path = options.model.copy()
         mind.unread = all_prompts()
     return True
@@ -32,7 +34,9 @@ manual fn wake(mind: &mut Mind) -> bool raises Problem:
 # Gets the path of a model, loads and remembers it, forgets what another one had read.
 # Needed when somebody chooses their model; it reads its instructions afterwards.
 manual fn choose_model(mind: &mut Mind, path: &str) raises Problem:
-    mind.model = check model_in(path)
+    if model_address() != "":
+        raise Problem(message="The model is chosen where it runs, not here.")
+    mind.model = check brain_in(path)
     mind.path = path.copy()
     mind.unread = all_prompts()
     mut options: Options = check load_options()
@@ -41,6 +45,13 @@ manual fn choose_model(mind: &mut Mind, path: &str) raises Problem:
             check forget_readings(&prompt)
     options.model = path.copy()
     check save_options(&options)
+
+# Gets the path of a model, or the address of the program that holds one, gives what thinks.
+# Needed because both answer in the same way.
+priv manual fn brain_in(path: &str) -> Brain raises Problem:
+    if path == model_address():
+        return Brain(there=path.copy())
+    return Brain(here=check model_in(path))
 
 # Gets the path of a file or a folder, gives the model it holds.
 # Needed to say why a model does not suit.

@@ -3,6 +3,8 @@ from ai import llm
 from ai.llm import LlmError, Model, State
 from io import IoError
 from common.problem import Problem
+from thinking.asking_there import write_there
+from thinking.brain import Brain
 from thinking.prompt import Prompt
 from thinking.readings import readings_of
 from thinking.wording import halves_of
@@ -10,11 +12,19 @@ from thread import atomic
 
 # Gets instructions, a text, the first word of the answer, the most pieces of words to write and how freely,
 # gives what the model writes after it. Needed for all that Paul finds; the instructions are read only once.
-manual fn write_out(model: &Model, prompt: &Prompt, text: &str, first: &str, most: size, freedom: f32) -> str raises Problem:
+manual fn write_out(brain: &Brain, prompt: &Prompt, text: &str, first: &str, most: size, freedom: f32) -> str raises Problem:
+    const plain: str = text.replace("<|", " ")
+    if brain.here is None:
+        return check write_there(&brain.there, prompt, &plain, first, most, freedom)
+    return check write_here(&brain.here, prompt, &plain, first, most, freedom)
+
+# Gets the model loaded here and the same as above, gives what it writes.
+# Needed when no other program holds the model.
+priv manual fn write_here(model: &Model, prompt: &Prompt, text: &str, first: &str, most: size, freedom: f32) -> str raises Problem:
     try:
         const (before, after): (str, str) = check halves_of(model, prompt)
         const start: vector[u32] = llm.encode(model, &before)
-        const whole: vector[u32] = llm.encode(model, &(before + " " + text.replace("<|", " ") + after + first))
+        const whole: vector[u32] = llm.encode(model, &(before + " " + text + after + first))
         mut state: State = llm.state(model)
         mut read: size = 0
         if len(whole) > len(start) and whole[:len(start)] == start:

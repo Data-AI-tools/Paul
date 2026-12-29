@@ -1,9 +1,9 @@
-from ai.llm import Model
 from common.problem import Problem
 from dividing.concept import Concept
 from dividing.context import name_at, said_before
 from dividing.telling import to_answer, to_divide
 from dividing.reading import Division, division_in
+from thinking.brain import Brain
 from thinking.prompt import answer_prompt, bedrock_prompt, division_prompt
 from thinking.sorting import sort_text
 from thinking.wording import on_one_line
@@ -20,7 +20,7 @@ comptime FEWEST: size = 2
 
 # Gets a concept, a place in it and the names refused, gives what the thing there rests on.
 # Needed for each division; a second try, freer, is made when the first is not usable.
-manual fn divide_with(model: &Model, concept: &Concept, place: &vector[size], refused: &vector[str]) -> Division raises Problem:
+manual fn divide_with(model: &Brain, concept: &Concept, place: &vector[size], refused: &vector[str]) -> Division raises Problem:
     const text: str = to_divide(concept, place, refused)
     mut said: vector[str] = said_before(concept, place)
     said.extend(refused.copy())
@@ -40,14 +40,14 @@ manual fn divide_with(model: &Model, concept: &Concept, place: &vector[size], re
 
 # Gets a division, marks its principles that nothing simpler explains.
 # Needed to know where to stop; the model judges them one at a time, which it does better than while writing.
-priv manual fn mark_first(model: &Model, division: &mut Division) raises Problem:
+priv manual fn mark_first(model: &Brain, division: &mut Division) raises Problem:
     for i in range(len(division.principles)):
         const text: str = f"{division.principles[i].name}: {division.principles[i].statement}"
         division.principles[i].first_principle = check sort_text(model, &bedrock_prompt(), &text) == 1
 
 # Gets a concept, a place in it and what somebody says about it, gives Paul's answer.
 # Needed because people doubt, ask and disagree.
-manual fn answer_with(model: &Model, concept: &Concept, place: &vector[size], words: &str) -> str raises Problem:
+manual fn answer_with(model: &Brain, concept: &Concept, place: &vector[size], words: &str) -> str raises Problem:
     const text: str = to_answer(concept, place, &on_one_line(words))
     const written: str = check write_out(model, &answer_prompt(), &text, "You:", SHORT, CALM)
     const line: str = " ".join(&written.replace(" — ", ", ").replace("—", ", ").split())

@@ -14,6 +14,12 @@ manual fn home() -> str raises Problem:
         raise Problem(message="The home folder cannot be found. Say where to keep the concepts with PAUL_HOME.")
     return fs.join(&user, ".paul")
 
+# Gives the address of the program that holds the model, or nothing when Paul loads the model.
+# Needed when several programs share one model, as in containers.
+manual fn model_address() -> str:
+    const given: Optional[str] = os.env("PAUL_AI")
+    return given if given is not None else ""
+
 # Gets the name of a file, gives its path in Paul's folder.
 # Needed for the concepts and the options.
 manual fn home_file(name: &str) -> str raises Problem:

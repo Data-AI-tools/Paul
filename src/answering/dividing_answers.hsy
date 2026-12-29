@@ -1,4 +1,3 @@
-from ai.llm import Model
 from answering.reply import Reply
 from answering.showing import ask_first, show_under, show_whole
 from common.problem import Problem
@@ -9,6 +8,7 @@ from dividing.places import place_text
 from dividing.reading import Division
 from dividing.tree import principle_at, put_under, under
 from storing.concepts_file import concept_position, load_concepts, open_concept, put_concept
+from thinking.brain import Brain
 from thinking.dividing import divide_with
 
 # How deep Paul goes before he says that it is enough.
@@ -16,7 +16,7 @@ comptime DEEPEST: size = 6
 
 # Gets the name of a concept, divides it for the first time, or shows it if it is already there.
 # Needed when somebody gives a concept.
-manual fn answer_new(name: &str, model: &Model) -> Reply raises Problem:
+manual fn answer_new(name: &str, model: &Brain) -> Reply raises Problem:
     const concepts: vector[Concept] = check load_concepts()
     const at: Optional[size] = concept_position(&concepts, name)
     if at is not None:
@@ -29,7 +29,7 @@ manual fn answer_new(name: &str, model: &Model) -> Reply raises Problem:
 
 # Gets a concept's name, a place and if they insist, divides what is there, or says why it is not worth it.
 # Needed for each step down; what is already divided is only shown.
-manual fn answer_divide(name: &str, place: &vector[size], sure: bool, model: &Model) -> Reply raises Problem:
+manual fn answer_divide(name: &str, place: &vector[size], sure: bool, model: &Brain) -> Reply raises Problem:
     const concept: Concept = check concept_with(name, place)
     if len(under(&concept, place)) > 0:
         return show_under(&concept, place, "I did that one already. Not convinced? Say so, and I'll cut it another way.")
@@ -42,7 +42,7 @@ manual fn answer_divide(name: &str, place: &vector[size], sure: bool, model: &Mo
 
 # Gets a concept's name, a place and if they are sure, divides what is there in another way.
 # Needed when the first division does not convince; nothing is replaced before there is something better.
-manual fn answer_again(name: &str, place: &vector[size], sure: bool, model: &Model) -> Reply raises Problem:
+manual fn answer_again(name: &str, place: &vector[size], sure: bool, model: &Brain) -> Reply raises Problem:
     const concept: Concept = check concept_with(name, place)
     const before: vector[Principle] = under(&concept, place)
     if go_deeper(&before) and not sure:
@@ -62,7 +62,7 @@ manual fn concept_with(name: &str, place: &vector[size]) -> Concept raises Probl
 
 # Gets a concept, a place and the names refused, has the model divide what is there, saves and shows it.
 # Needed by every way of dividing.
-priv manual fn divide_there(concept: &Concept, place: &vector[size], refused: &vector[str], model: &Model) -> Reply raises Problem:
+priv manual fn divide_there(concept: &Concept, place: &vector[size], refused: &vector[str], model: &Brain) -> Reply raises Problem:
     const division: Division = check divide_with(model, concept, place, refused)
     mut divided: Concept = concept.copy()
     put_under(&mut divided.principles, place, division.principles.copy())

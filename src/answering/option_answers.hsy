@@ -5,6 +5,7 @@ from answering.reply import Reply
 from answering.writing import menu_line, reply_with
 from common.problem import Problem
 from storing.options_file import Options, load_options, save_options
+from storing.places import model_address
 from thinking.mind import Mind
 from thinking.waking import choose_model
 
@@ -12,8 +13,11 @@ from thinking.waking import choose_model
 # Needed for the Options menu.
 manual fn answer_options() -> Reply raises Problem:
     const options: Options = check load_options()
-    mut reply: Reply = reply_with(f"The local model is {fs.name(&options.model)}." if options.model is not None else "No local model is chosen.")
-    reply.choices.push(menu_line("browse", "Choose a model", &starting_folder(&options)))
+    const address: str = model_address()
+    const chosen: str = f"The model answers from {address}." if address != "" else f"The local model is {fs.name(&options.model)}." if options.model is not None else "No local model is chosen."
+    mut reply: Reply = reply_with(chosen)
+    if address == "":
+        reply.choices.push(menu_line("browse", "Choose a model", &starting_folder(&options)))
     reply.choices.push(menu_line("night", "Turn night mode off" if options.night else "Turn night mode on", &("off" if options.night else "on")))
     return reply
 
